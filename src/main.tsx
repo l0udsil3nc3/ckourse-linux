@@ -1,28 +1,24 @@
-import ReactDOM from "react-dom/client";
-import { StrictMode } from "react";
-import { HashRouter } from "react-router-dom";
-import { PostHogProvider } from "@posthog/react";
-import App from "./App";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { Toaster } from "@/components/ui/sonner";
-import "./index.css";
+/**
+ * Entry point. Picks one of two complete UI trees before anything mounts:
+ *
+ *   ckourse.design = "v13"     → upstream 1.3 redesign (src/next)
+ *   anything else / unset      → current Ckourse design (src/bootstrap)
+ *
+ * The choice is read before mount so only one stylesheet is ever loaded, which
+ * keeps the two designs from fighting over the same CSS custom properties.
+ * Toggling reloads the window (see Settings → Appearance → Design).
+ */
+export const DESIGN_STORAGE_KEY = "ckourse.design";
 
+const design =
+  typeof localStorage === "undefined"
+    ? null
+    : localStorage.getItem(DESIGN_STORAGE_KEY) ??
+      (import.meta.env.VITE_DESIGN === "v13" ? "v13" : null);
 
-const posthogOptions = {
-  api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST,
-  defaults: "2026-01-30",
-  exception_autocapture: true,
-} as const;
+const entry =
+  design === "v13" ? import("./next/bootstrap") : import("./bootstrap");
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <StrictMode>
-    <PostHogProvider apiKey={import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN} options={posthogOptions}>
-      <ErrorBoundary>
-        <HashRouter>
-          <App />
-        </HashRouter>
-        <Toaster />
-      </ErrorBoundary>
-    </PostHogProvider>
-  </StrictMode>
-);
+void entry.catch((err) => {
+  console.error("Failed to start Ckourse", err);
+});

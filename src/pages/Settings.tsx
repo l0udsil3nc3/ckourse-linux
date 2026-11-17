@@ -31,6 +31,7 @@ import {
   SunIcon as Sun,
   KeyboardIcon as Keyboard,
   ChartBarIcon as ChartBar,
+  ArrowsLeftRightIcon as ArrowsLeftRight,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { LibraryStats } from "@/types";
@@ -221,9 +222,16 @@ const FAMILY_OPTIONS: SelectOption[] = [
   { value: "legacy", label: "Legacy" },
 ];
 
+const DESIGN_OPTIONS: SelectOption[] = [
+  { value: "current", label: "Current" },
+  { value: "v13", label: "Upstream 1.3 (preview)" },
+];
+
 function AppearanceSection({ index }: { index: number }) {
   const { family, mode, setFamily } = useTheme();
   const { settings, update } = useSettings();
+  const design =
+    localStorage.getItem("ckourse.design") === "v13" ? "v13" : "current";
 
   return (
     <SectionCard
@@ -254,6 +262,24 @@ function AppearanceSection({ index }: { index: number }) {
         description="Use the header toggle to switch between light and dark"
       >
         <span className="font-sans text-sm text-muted-foreground capitalize">{mode}</span>
+      </SettingRow>
+      <SettingRow
+        icon={<ArrowsLeftRight className="size-4" />}
+        label="Design"
+        description={
+          design === "v13"
+            ? "Upstream 1.3 redesign — reloads the app"
+            : "Current Ckourse layout — switch to preview upstream 1.3"
+        }
+      >
+        <ThemedSelect
+          value={design}
+          onChange={(v) => {
+            localStorage.setItem("ckourse.design", v);
+            window.location.reload();
+          }}
+          options={DESIGN_OPTIONS}
+        />
       </SettingRow>
       <SettingRow
         icon={<Keyboard className="size-4" />}
