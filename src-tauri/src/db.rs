@@ -65,6 +65,8 @@ pub struct Lesson {
 #[serde(rename_all = "camelCase")]
 pub struct Resource {
     pub id: i64,
+    /// `None` for course-level resources, the owning lesson otherwise.
+    pub lesson_id: Option<i64>,
     pub title: String,
     #[serde(rename = "type")]
     pub resource_type: String,
@@ -377,6 +379,12 @@ pub fn init_db(app_data_dir: &Path) -> SqlResult<Connection> {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE
         );",
+    );
+
+    // `resources` has no foreign key, so older versions left a deleted
+    // course's resources behind. Clear any that remain.
+    let _ = conn.execute_batch(
+        "DELETE FROM resources WHERE course_id IS NULL OR course_id NOT IN (SELECT id FROM courses);",
     );
 
     Ok(conn)
@@ -826,18 +834,22 @@ pub fn get_course_detail(conn: &Connection, course_id: i64) -> SqlResult<Option<
         })
         .collect();
 
-    // Get resources
+    // Get resources — course-level first, then lesson-level. The frontend splits
+    // them by `lesson_id` so the Resources tab can show the active lesson's files.
     let mut res_stmt = conn.prepare(
-        "SELECT id, title, resource_type, path FROM resources WHERE course_id = ?1 AND lesson_id IS NULL",
+        "SELECT id, lesson_id, title, resource_type, path FROM resources
+         WHERE course_id = ?1
+         ORDER BY lesson_id IS NOT NULL, lesson_id, id",
     )?;
 
     let resources: Vec<Resource> = res_stmt
         .query_map(params![course_id], |row| {
             Ok(Resource {
                 id: row.get(0)?,
-                title: row.get(1)?,
-                resource_type: row.get(2)?,
-                path: row.get(3)?,
+                lesson_id: row.get(1)?,
+                title: row.get(2)?,
+                resource_type: row.get(3)?,
+                path: row.get(4)?,
             })
         })?
         .collect::<SqlResult<Vec<_>>>()?;
@@ -854,6 +866,15 @@ pub fn get_course_detail(conn: &Connection, course_id: i64) -> SqlResult<Option<
         resources,
         sections,
     }))
+}
+
+pub fn get_resource_path(conn: &Connection, resource_id: i64) -> SqlResult<Option<String>> {
+    let mut stmt = conn.prepare("SELECT path FROM resources WHERE id = ?1")?;
+    let mut rows = stmt.query(params![resource_id])?;
+    match rows.next()? {
+        Some(row) => Ok(Some(row.get(0)?)),
+        None => Ok(None),
+    }
 }
 
 pub fn get_course_by_id(conn: &Connection, course_id: i64) -> SqlResult<Option<Course>> {
@@ -1019,6 +1040,8 @@ pub fn reset_course_progress(conn: &Connection, course_id: i64) -> SqlResult<()>
 }
 
 pub fn delete_course(conn: &Connection, course_id: i64) -> SqlResult<()> {
+    // `resources` has no foreign key to cascade from, so clear it explicitly.
+    conn.execute("DELETE FROM resources WHERE course_id = ?1", params![course_id])?;
     // Rehome notes for shared videos before the course's ON DELETE CASCADE runs.
     // Keep a valid remaining course/lesson association for each surviving note.
     conn.execute(
@@ -1383,14 +1406,18 @@ pub struct DashboardStats {
     pub lessons_to_next_level: i64, // 0 if max level
 }
 
+// Completed lessons needed to reach each level (index 0 = level 1).
+// Keep in sync with LEVELS in src/lib/levels.ts.
+const LEVEL_THRESHOLDS: [i64; 4] = [0, 25, 150, 500];
+
 fn calculate_level(completed: i64) -> (i64, i64) {
     // Returns (level, lessons_to_next_level)
-    match completed {
-        0..=4 => (1, 5 - completed),
-        5..=19 => (2, 20 - completed),
-        20..=49 => (3, 50 - completed),
-        _ => (4, 0),
-    }
+    let reached = LEVEL_THRESHOLDS.iter().filter(|&&t| completed >= t).count();
+    let level = reached.max(1);
+    let to_next = LEVEL_THRESHOLDS
+        .get(level)
+        .map_or(0, |&next| next - completed);
+    (level as i64, to_next)
 }
 
 pub fn get_dashboard_stats(conn: &Connection) -> SqlResult<DashboardStats> {
@@ -2043,4 +2070,21 @@ pub fn count_courses_for_server(conn: &Connection, id: &str) -> SqlResult<i64> {
         params![pattern],
         |row| row.get(0),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::calculate_level;
+
+    #[test]
+    fn level_boundaries() {
+        assert_eq!(calculate_level(0), (1, 25));
+        assert_eq!(calculate_level(24), (1, 1));
+        assert_eq!(calculate_level(25), (2, 125));
+        assert_eq!(calculate_level(149), (2, 1));
+        assert_eq!(calculate_level(150), (3, 350));
+        assert_eq!(calculate_level(499), (3, 1));
+        assert_eq!(calculate_level(500), (4, 0));
+        assert_eq!(calculate_level(3000), (4, 0));
+    }
 }

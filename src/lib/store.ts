@@ -205,3 +205,8 @@ export async function deleteCustomCategory(name: string): Promise<void> {
 export async function searchContent(query: string): Promise<SearchResult[]> {
   return invoke<SearchResult[]>("search_content", { query });
 }
+
+/** Open an imported resource in the system default app (id-based; no fs scope). */
+export async function openResource(resourceId: number): Promise<void> {
+  return invoke("open_resource", { resourceId });
+}

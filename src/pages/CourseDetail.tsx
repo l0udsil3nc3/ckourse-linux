@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useContext } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { ActivePathContext } from "@/hooks/usePageVisible";
-import { openPath } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import {
   CheckCircleIcon as CheckCircle,
@@ -52,6 +51,7 @@ import {
   addNote as storeAddNote,
   updateNote as storeUpdateNote,
   deleteNote as storeDeleteNote,
+  openResource,
 } from "@/lib/store";
 
 interface CourseDetailProps {
@@ -688,18 +688,21 @@ function CourseDetailInner({
     });
   }, [pendingTimestampNav, activeLesson, allLessons, course.id, onDataChange]);
 
-  const handleOpenResource = async (path: string) => {
+  const handleOpenResource = async (resourceId: number, title: string) => {
     try {
-      await openPath(path);
+      await openResource(resourceId);
     } catch (err) {
-      // Expected when the file was moved/deleted outside the app — debug-level.
-      console.debug("openPath failed", err);
+      console.debug("openResource failed", err);
+      const message = err instanceof Error ? err.message : String(err);
+      const permission = /not allowed\/found|permission/i.test(message);
       reportError(err, "CourseDetail.handleOpenResource", {
-        path,
-        severity: "expected",
+        resourceId,
+        severity: permission ? "error" : "expected",
       });
       toast.error("Couldn't open resource", {
-        description: "The file may have been moved or deleted.",
+        description: message.startsWith("The file may have been moved")
+          ? `"${title}" is missing. Make sure its drive is connected.`
+          : `No app could open "${title}". ${message}`,
       });
     }
   };
@@ -942,7 +945,7 @@ function CourseDetailInner({
                   return (
                     <button
                       key={resource.id}
-                      onClick={() => handleOpenResource(resource.path)}
+                      onClick={() => handleOpenResource(resource.id, resource.title)}
                       className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-left transition-all duration-150 hover:scale-[1.02] hover:bg-secondary active:scale-[0.98]"
                       style={{ transitionTimingFunction: SNAPPY }}
                     >
