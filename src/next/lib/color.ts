@@ -35,7 +35,7 @@ export const DEFAULT_COURSE_COLOR = COURSE_COLORS[7].value;
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toGamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
-function hexToOklch(hex: string): [number, number, number] | null {
+export function hexToOklch(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
   const n = parseInt(m[1], 16);
@@ -73,7 +73,7 @@ function toHex(rgb: [number, number, number]): string {
 }
 
 /** OKLCH → sRGB hex, shedding chroma (never lightness or hue) until the color fits the gamut. */
-function oklchToHex(L: number, C: number, h: number): string {
+export function oklchToHex(L: number, C: number, h: number): string {
   let rgb = oklchToLinearRgb(L, C, h);
   while (C > 0 && rgb.some((v) => v < -1e-4 || v > 1 + 1e-4)) {
     C -= 0.002;

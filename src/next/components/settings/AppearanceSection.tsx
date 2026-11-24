@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { CheckIcon as Check } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
 import { useTheme } from "@/next/hooks/useTheme";
 import { setThemePreference, type ThemePreference } from "@/next/lib/theme";
+import { ACCENT_CHANGE_EVENT, getAccentHue, setAccentHue } from "@/next/lib/accent";
+import { AccentColorPicker } from "@/next/components/ui/accent-color-picker";
 
 const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
   { value: "system", label: "Automatic", hint: "Follows your Mac" },
@@ -55,6 +58,13 @@ function WindowThumb({ mode }: { mode: "light" | "dark" }) {
  */
 export function AppearanceSection() {
   const { preference } = useTheme();
+  const [hue, setHue] = useState(getAccentHue);
+
+  useEffect(() => {
+    const sync = () => setHue(getAccentHue());
+    window.addEventListener(ACCENT_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(ACCENT_CHANGE_EVENT, sync);
+  }, []);
 
   return (
     <section
@@ -120,6 +130,24 @@ export function AppearanceSection() {
             </button>
           );
         })}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-border bg-card px-3.5 py-3">
+        <p id="accent-label" className="font-sans text-[13px] font-medium text-foreground">
+          Accent color
+        </p>
+        <p className="mt-0.5 font-sans text-xs text-muted-foreground">
+          Progress, selection and highlights across the app.
+        </p>
+        <AccentColorPicker
+          hue={hue}
+          onChange={(next) => {
+            setHue(next);
+            setAccentHue(next);
+          }}
+          labelledBy="accent-label"
+          className="mt-4"
+        />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-3">

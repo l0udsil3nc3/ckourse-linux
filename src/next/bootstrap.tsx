@@ -9,8 +9,10 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./index.css";
 import { initTheme } from "@/next/lib/theme";
+import { initAccent } from "@/next/lib/accent";
 
 initTheme();
+initAccent();
 
 
 const posthogOptions = {

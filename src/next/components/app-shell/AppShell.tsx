@@ -12,7 +12,7 @@ import { spring, navigationItems } from "./constants";
 import { SidebarButton } from "./SidebarButton";
 import { SidebarSearch } from "./SidebarSearch";
 import { ShortcutsDialog } from "./ShortcutsDialog";
-import { LevelBadge, RecentCourses, useSidebarData } from "./SidebarExtras";
+import { LevelBadge, RecentLessons, useSidebarData } from "./SidebarExtras";
 
 interface AppShellProps {
   children: ReactNode;
@@ -161,7 +161,7 @@ export function AppShell({ children }: AppShellProps) {
               </li>
             ))}
           </ul>
-          <RecentCourses courses={recent} collapsed={effectiveCollapsed} />
+          <RecentLessons lessons={recent} collapsed={effectiveCollapsed} />
         </nav>
 
         <div className="flex shrink-0 flex-col gap-1.5 pt-2 pb-3" style={gutter}>
