@@ -131,16 +131,18 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
 
   const navigateToResult = useCallback(
     (result: SearchResult) => {
-      if (result.kind === "lesson") {
-        navigate(`/course/${result.courseId}`, {
-          state: { focusLessonId: result.lessonId },
-        });
+      // CourseDetail reads the lesson from ?lesson= (same as favorites and
+      // notes); router state is ignored, so navigating with it opens the
+      // default lesson instead of the one the user clicked.
+      if (result.kind === "lesson" && result.lessonId != null) {
+        const from = encodeURIComponent(location.pathname + location.search);
+        navigate(`/course/${result.courseId}?lesson=${result.lessonId}&from=${from}`);
       } else {
         navigate(`/course/${result.courseId}`);
       }
       closeModal();
     },
-    [navigate, closeModal],
+    [navigate, location, closeModal],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

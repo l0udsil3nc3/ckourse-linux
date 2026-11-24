@@ -168,6 +168,9 @@ export function CourseDetail({ className }: CourseDetailProps) {
           await resetCourseProgress(course.id);
           await reload();
         }}
+        onFilesSynced={async () => {
+          await reload();
+        }}
         onDelete={async () => {
           await deleteCourse(course.id);
           navigate(fromParam);
@@ -393,6 +396,16 @@ function CourseDetailInner({
     (playing: boolean) => {
       if (playing) {
         setAutoPlay(false);
+        // Mark what is actually playing as last-watched. Search landings and
+        // initial-lesson playback never pass through the select handlers, so
+        // without this the global resume target drifts behind the video.
+        if (activeLesson) {
+          setLastWatched(course.id, activeLesson.id).catch((err) =>
+            reportError(err, "CourseDetail.handlePlayStateChange", {
+              lessonId: activeLesson.id,
+            }),
+          );
+        }
       }
       if (!playing && activeLesson && videoTimeRef.current > 0) {
         saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
@@ -403,7 +416,7 @@ function CourseDetailInner({
         );
       }
     },
-    [activeLesson?.id],
+    [activeLesson?.id, course.id],
   );
 
   const handleNextLesson = useCallback(async () => {
