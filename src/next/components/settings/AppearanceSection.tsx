@@ -126,15 +126,15 @@ export function AppearanceSection() {
         <div>
           <p className="font-sans text-[13px] font-medium text-foreground">Design</p>
           <p className="font-sans text-xs text-muted-foreground">
-            Compare this upstream 1.3 preview with the current Ckourse layout.
+            You're on the 1.3 design. The earlier Ckourse layout is still available.
           </p>
         </div>
         <div className="flex gap-1 rounded-lg bg-secondary p-1">
           {[
+            { value: "v13", label: "1.3" },
             { value: "current", label: "Current" },
-            { value: "v13", label: "1.3 preview" },
           ].map((option) => {
-            const selected = localStorage.getItem("ckourse.design") === option.value;
+            const selected = (localStorage.getItem("ckourse.design") ?? "v13") === option.value;
             return (
               <button
                 key={option.value}

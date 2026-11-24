@@ -27,6 +27,7 @@ import {
   GearSixIcon as GearSix,
   GoogleDriveLogoIcon as GoogleDriveLogo,
 } from "@phosphor-icons/react";
+import { useSettings } from "@/next/hooks/useSettings";
 import { cn } from "@/next/lib/utils";
 import { formatVideoTime } from "@/next/lib/format";
 import type { Lesson, Subtitle, VideoPlayerHandle } from "@/next/types";
@@ -233,6 +234,28 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
   const pendingSeekRef = useRef<number | null>(null);
+
+  // Dim pulse that softens the flash while the decoder fetches a seek target.
+  const { settings } = useSettings();
+  const [seekVeil, setSeekVeil] = useState(false);
+  const veilTimerRef = useRef<ReturnType<typeof setTimeout>>(null);
+  const raiseVeil = useCallback(() => {
+    if (veilTimerRef.current) clearTimeout(veilTimerRef.current);
+    setSeekVeil(true);
+    // Hard cap so a seeked event that never arrives can't leave it stuck on.
+    veilTimerRef.current = setTimeout(() => setSeekVeil(false), 1000);
+  }, []);
+  const releaseVeil = useCallback(() => {
+    if (veilTimerRef.current) clearTimeout(veilTimerRef.current);
+    // The sink presents the new frame within ~100 ms of `seeked`.
+    veilTimerRef.current = setTimeout(() => setSeekVeil(false), 100);
+  }, []);
+  useEffect(
+    () => () => {
+      if (veilTimerRef.current) clearTimeout(veilTimerRef.current);
+    },
+    [],
+  );
   // Track whether we've applied initial setup for the current lesson
   const initialSeekAppliedRef = useRef<number | null>(null);
 
@@ -1092,12 +1115,16 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           console.warn("[video] stalled", videoSrc);
           setIsBuffering(true);
         }}
-        onSeeking={() => setIsBuffering(true)}
+        onSeeking={() => {
+          setIsBuffering(true);
+          raiseVeil();
+        }}
         onSeeked={() => {
           updateBuffered();
           // A seek that lands while the watchdog is waiting for data keeps the
           // spinner up until the runway refills.
           setIsBuffering(starvedRef.current);
+          releaseVeil();
         }}
         onAbort={() => console.warn("[video] abort", videoSrc)}
         onError={(e) => {
@@ -1116,6 +1143,16 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           });
           void surfaceLoadError();
         }}
+      />
+
+      {/* Dim-veil pulse that softens the seek flash. Above the video, below
+          captions and controls, and click-through. */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-black/40 transition-opacity duration-150 ease-out",
+          seekVeil && settings.seek_veil ? "opacity-100" : "opacity-0",
+        )}
       />
 
       {activeCueText && (

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   MagnifyingGlassIcon as MagnifyingGlass,
   BookOpenIcon as BookOpen,
@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
 import { searchContent } from "@/next/lib/store";
+import { useSettings } from "@/next/hooks/useSettings";
 import type { SearchResult } from "@/next/types";
 import { spring } from "./constants";
 import { courseColor } from "@/next/lib/color";
@@ -26,6 +27,8 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { settings } = useSettings();
 
   const openModal = useCallback(() => setOpen(true), []);
 
@@ -43,7 +46,8 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     }
   }, [open]);
 
-  // "/" or ⌘K opens the modal
+  // "/" or ⌘K opens the modal, and typing on the dashboard starts a search
+  // with that character (Settings → Interface → Type to search).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -56,11 +60,27 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
       if (isSlash || isCmdK) {
         e.preventDefault();
         openModal();
+        return;
+      }
+      if (
+        settings.type_to_search &&
+        !open &&
+        location.pathname === "/" &&
+        e.key.length === 1 &&
+        e.key !== " " &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !typing
+      ) {
+        e.preventDefault();
+        setQuery(e.key);
+        openModal();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [openModal]);
+  }, [open, location.pathname, openModal, settings.type_to_search]);
 
   const runSearch = useCallback((q: string) => {
     if (!q.trim()) {

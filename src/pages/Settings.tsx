@@ -223,15 +223,15 @@ const FAMILY_OPTIONS: SelectOption[] = [
 ];
 
 const DESIGN_OPTIONS: SelectOption[] = [
-  { value: "current", label: "Current" },
-  { value: "v13", label: "Upstream 1.3 (preview)" },
+  { value: "v13", label: "Upstream 1.3" },
+  { value: "current", label: "Current (classic)" },
 ];
 
 function AppearanceSection({ index }: { index: number }) {
   const { family, mode, setFamily } = useTheme();
   const { settings, update } = useSettings();
   const design =
-    localStorage.getItem("ckourse.design") === "v13" ? "v13" : "current";
+    localStorage.getItem("ckourse.design") === "current" ? "current" : "v13";
 
   return (
     <SectionCard
@@ -268,8 +268,8 @@ function AppearanceSection({ index }: { index: number }) {
         label="Design"
         description={
           design === "v13"
-            ? "Upstream 1.3 redesign — reloads the app"
-            : "Current Ckourse layout — switch to preview upstream 1.3"
+            ? "Upstream 1.3 design (default) — reloads the app"
+            : "Earlier Ckourse layout — reloads the app"
         }
       >
         <ThemedSelect

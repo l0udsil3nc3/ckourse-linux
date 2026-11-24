@@ -512,6 +512,29 @@ export function Settings({ className }: SettingsProps) {
 
         <AppearanceSection />
 
+        <SettingsGroup title="Interface" description="How the app responds while you browse.">
+          <SettingRow
+            label="Show library stats"
+            description="Course, lesson and streak counts above your library"
+          >
+            <Toggle
+              label="Show library stats"
+              checked={settings.show_stats}
+              onChange={(v) => update("show_stats", String(v))}
+            />
+          </SettingRow>
+          <SettingRow
+            label="Type to search"
+            description="Start typing on the dashboard to open search"
+          >
+            <Toggle
+              label="Type to search"
+              checked={settings.type_to_search}
+              onChange={(v) => update("type_to_search", String(v))}
+            />
+          </SettingRow>
+        </SettingsGroup>
+
         <SettingsGroup title="Playback" description="Defaults for every lesson you open.">
           <SettingRow
             label="Play the next lesson automatically"
@@ -540,6 +563,16 @@ export function Settings({ className }: SettingsProps) {
               label="Resume where you stopped"
               checked={settings.resume_position}
               onChange={(v) => update("resume_position", String(v))}
+            />
+          </SettingRow>
+          <SettingRow
+            label="Dim while seeking"
+            description="Softens the flash when you jump to a new spot"
+          >
+            <Toggle
+              label="Dim while seeking"
+              checked={settings.seek_veil}
+              onChange={(v) => update("seek_veil", String(v))}
             />
           </SettingRow>
           <SettingRow label="Speed">

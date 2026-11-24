@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePageVisible } from "@/next/hooks/usePageVisible";
+import { useSettings } from "@/next/hooks/useSettings";
+import { getLevelInfo } from "@/next/lib/levels";
 import {
   MagnifyingGlassIcon as MagnifyingGlass,
   PlusIcon as Plus,
@@ -74,6 +76,7 @@ interface DashboardProps {
 
 export function Dashboard({ className }: DashboardProps) {
   const navigate = useNavigate();
+  const { settings } = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   const [courses, setCourses] = useState<Course[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -222,19 +225,40 @@ export function Dashboard({ className }: DashboardProps) {
 
   return (
     <div className={cn("mx-auto flex w-full max-w-[1400px] flex-col gap-12 px-6 pt-12 pb-20 lg:px-10", className)}>
-      <header
-        className="flex flex-wrap items-end justify-between gap-4"
-      >
-        <div>
-          <p className="font-sans text-[13px] font-medium text-muted-foreground">{today}</p>
-          <h1 className="mt-1 font-heading text-[34px] leading-tight font-semibold text-foreground">{greeting()}</h1>
-          <p className="mt-1 font-sans text-[15px] text-muted-foreground">{encouragement(stats, inProgress)}</p>
-        </div>
-        <Button onClick={handleImport}>
-          <Plus className="size-4" weight="bold" />
-          Add course
-        </Button>
-      </header>
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-sans text-[13px] font-medium text-muted-foreground">{today}</p>
+            <h1 className="mt-1 font-heading text-[34px] leading-tight font-semibold text-foreground">{greeting()}</h1>
+            <p className="mt-1 font-sans text-[15px] text-muted-foreground">{encouragement(stats, inProgress)}</p>
+          </div>
+          <Button onClick={handleImport}>
+            <Plus className="size-4" weight="bold" />
+            Add course
+          </Button>
+        </header>
+
+        {stats && settings.show_stats && (
+          <section aria-label="Library stats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: "Courses", value: String(stats.totalCourses) },
+              { label: "Lessons done", value: `${stats.completedLessons}/${stats.totalLessons}` },
+              { label: "Day streak", value: String(stats.currentStreak) },
+              { label: "Level", value: getLevelInfo(stats.userLevel).name },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border border-border bg-card px-4 py-3"
+              >
+                <p className="font-sans text-xs font-medium text-muted-foreground">{item.label}</p>
+                <p className="mt-1 font-heading text-xl font-semibold text-foreground tabular-nums">
+                  {item.value}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
 
       {featured && (
         <section aria-label="Up next">

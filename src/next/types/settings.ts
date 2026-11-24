@@ -6,4 +6,7 @@ export interface AppSettings {
   default_volume: number;
   skip_forward_secs: number;
   skip_backward_secs: number;
+  seek_veil: boolean;
+  show_stats: boolean;
+  type_to_search: boolean;
 }
