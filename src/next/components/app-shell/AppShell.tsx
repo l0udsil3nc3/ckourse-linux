@@ -5,9 +5,7 @@ import {
   GearSixIcon as GearSix,
 } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
-import { useTheme } from "@/next/hooks/useTheme";
-import logoDark from "@/next/assets/icons/logo-dark.svg";
-import logoLight from "@/next/assets/icons/logo-light.svg";
+import logo from "@/next/assets/icons/logo-icon.png";
 import { spring, navigationItems } from "./constants";
 import { SidebarButton } from "./SidebarButton";
 import { SidebarSearch } from "./SidebarSearch";
@@ -51,8 +49,6 @@ const toolbarButton =
  * as a sheet you're working on rather than a region of a grid.
  */
 export function AppShell({ children }: AppShellProps) {
-  const { theme } = useTheme();
-  const logo = theme === "light" ? logoLight : logoDark;
   const [collapsed, setCollapsed] = useState(false);
   const [isSmallScreen, setIsSmallScreen] = useState(false);
   const { recent, stats } = useSidebarData();
@@ -122,22 +118,23 @@ export function AppShell({ children }: AppShellProps) {
               <img
                 src={logo}
                 alt=""
-                className="col-start-1 row-start-1 h-[22px] transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
+                className="col-start-1 row-start-1 size-[22px] rounded-md object-contain transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
               />
               <SidebarSimple className="col-start-1 row-start-1 size-[18px] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" />
             </button>
           ) : (
-            <img src={logo} alt="" className="h-[22px] shrink-0" />
+            <img src={logo} alt="" className="size-[22px] shrink-0 rounded-md object-contain" />
           )}
           <span
-            className="overflow-hidden whitespace-nowrap font-heading text-[17px] font-semibold text-sidebar-foreground"
+            className="overflow-hidden whitespace-nowrap font-heading text-[16px] font-semibold"
             style={{
+              color: "var(--primary-ink)",
               opacity: effectiveCollapsed ? 0 : 1,
-              maxWidth: effectiveCollapsed ? 0 : 120,
+              maxWidth: effectiveCollapsed ? 0 : 150,
               transition: `opacity ${spring()}, max-width ${spring()}`,
             }}
           >
-            ckourse
+            Ckourse Linux
           </span>
         </div>
 

@@ -190,9 +190,6 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
           }}
         >
           <span className="font-sans text-[13px]">Search</span>
-          <kbd className="ml-auto shrink-0 font-sans text-[11px] text-muted-foreground">
-            ⌘K
-          </kbd>
         </div>
       </button>
 
