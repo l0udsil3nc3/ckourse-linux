@@ -33,6 +33,9 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
   const openModal = useCallback(() => setOpen(true), []);
 
   const closeModal = useCallback(() => {
+    // The modal stays mounted but hidden, so without this the input keeps
+    // focus and the player's key handler ignores arrows/Space as "typing".
+    inputRef.current?.blur();
     setOpen(false);
     setQuery("");
     setResults([]);
