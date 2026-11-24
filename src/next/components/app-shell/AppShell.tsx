@@ -126,9 +126,8 @@ export function AppShell({ children }: AppShellProps) {
             <img src={logo} alt="" className="size-[22px] shrink-0 rounded-md object-contain" />
           )}
           <span
-            className="overflow-hidden whitespace-nowrap font-heading text-[16px] font-semibold"
+            className="overflow-hidden whitespace-nowrap font-heading text-[16px] font-semibold text-sidebar-foreground"
             style={{
-              color: "var(--primary-ink)",
               opacity: effectiveCollapsed ? 0 : 1,
               maxWidth: effectiveCollapsed ? 0 : 150,
               transition: `opacity ${spring()}, max-width ${spring()}`,
