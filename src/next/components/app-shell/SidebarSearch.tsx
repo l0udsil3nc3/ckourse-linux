@@ -248,7 +248,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
         >
           <div className="relative">
             {/* Search input row */}
-            <div className="flex items-center gap-3 border-b border-transparent px-4 py-3.5 transition-colors focus-within:border-primary focus-within:bg-primary/[0.06]">
+            <div className="flex items-center gap-3 px-4 py-3.5 transition-colors focus-within:bg-sidebar-accent/50">
               <MagnifyingGlass className="size-4 shrink-0 text-muted-foreground" />
               <input
                 ref={inputRef}
@@ -303,10 +303,10 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                               navigateToResult(r);
                             }}
                             className={cn(
-                              "relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
+                              "flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors",
                               activeIndex === globalIdx
-                                ? "bg-primary/15 text-foreground before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                                : "text-foreground hover:bg-secondary",
+                                ? "bg-sidebar-accent font-medium text-sidebar-foreground"
+                                : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                             )}
                           >
                             <span
@@ -347,10 +347,10 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                               navigateToResult(r);
                             }}
                             className={cn(
-                              "relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
+                              "flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors",
                               activeIndex === globalIdx
-                                ? "bg-primary/15 text-foreground before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                                : "text-foreground hover:bg-secondary",
+                                ? "bg-sidebar-accent font-medium text-sidebar-foreground"
+                                : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                             )}
                           >
                             <span
