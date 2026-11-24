@@ -26,6 +26,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const itemRefs = useRef(new Map<number, HTMLButtonElement>());
   const navigate = useNavigate();
   const location = useLocation();
   const { settings } = useSettings();
@@ -48,6 +49,13 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [open]);
+
+  // Keep the keyboard-selected row visible while arrowing through the list.
+  useEffect(() => {
+    if (activeIndex >= 0) {
+      itemRefs.current.get(activeIndex)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeIndex, results]);
 
   // "/" or ⌘K opens the modal, and typing on the dashboard starts a search
   // with that character (Settings → Interface → Type to search).
@@ -113,6 +121,14 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, location.pathname, openModal, closeModal, navigate, settings.type_to_search]);
 
+  const setItemRef = useCallback(
+    (index: number) => (el: HTMLButtonElement | null) => {
+      if (el) itemRefs.current.set(index, el);
+      else itemRefs.current.delete(index);
+    },
+    [],
+  );
+
   const runSearch = useCallback((q: string) => {
     if (!q.trim()) {
       setResults([]);
@@ -121,7 +137,8 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     }
     searchContent(q).then((res) => {
       setResults(res);
-      setActiveIndex(-1);
+      // Highlight the top hit so Enter and the arrow keys have a visible target.
+      setActiveIndex(res.length > 0 ? 0 : -1);
     });
   }, []);
 
@@ -149,6 +166,11 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Keep these keys inside the dialog: the player's window-level handler
+    // would otherwise treat arrows as seeks when focus is on a result row.
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === "Escape") {
+      e.stopPropagation();
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActiveIndex((i) => Math.min(i + 1, results.length - 1));
@@ -222,6 +244,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
             transition: `opacity 350ms ${EASE_OUT}, transform 350ms ${EASE_OUT}`,
           }}
           onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={handleKeyDown}
         >
           <div className="relative">
             {/* Search input row */}
@@ -233,7 +256,6 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                 aria-label="Search courses and lessons"
                 value={query}
                 onChange={handleChange}
-                onKeyDown={handleKeyDown}
                 placeholder="Search courses and lessons…"
                 className="flex-1 bg-transparent font-sans text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
@@ -274,6 +296,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                         const globalIdx = results.indexOf(r);
                         return (
                           <button
+                            ref={setItemRef(globalIdx)}
                             key={`course-${r.courseId}`}
                             onPointerDown={(e) => {
                               e.preventDefault();
@@ -282,7 +305,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                             className={cn(
                               "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
                               activeIndex === globalIdx
-                                ? "bg-secondary text-foreground"
+                                ? "bg-secondary text-foreground ring-1 ring-inset ring-border"
                                 : "text-foreground hover:bg-secondary",
                             )}
                           >
@@ -317,6 +340,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                         const globalIdx = results.indexOf(r);
                         return (
                           <button
+                            ref={setItemRef(globalIdx)}
                             key={`lesson-${r.lessonId}`}
                             onPointerDown={(e) => {
                               e.preventDefault();
@@ -325,7 +349,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                             className={cn(
                               "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
                               activeIndex === globalIdx
-                                ? "bg-secondary text-foreground"
+                                ? "bg-secondary text-foreground ring-1 ring-inset ring-border"
                                 : "text-foreground hover:bg-secondary",
                             )}
                           >
