@@ -248,7 +248,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
         >
           <div className="relative">
             {/* Search input row */}
-            <div className="flex items-center gap-3 px-4 py-3.5">
+            <div className="flex items-center gap-3 border-b border-transparent px-4 py-3.5 transition-colors focus-within:border-primary focus-within:bg-primary/[0.06]">
               <MagnifyingGlass className="size-4 shrink-0 text-muted-foreground" />
               <input
                 ref={inputRef}
@@ -303,9 +303,9 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                               navigateToResult(r);
                             }}
                             className={cn(
-                              "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
+                              "relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
                               activeIndex === globalIdx
-                                ? "bg-secondary text-foreground ring-1 ring-inset ring-border"
+                                ? "bg-primary/15 text-foreground before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
                                 : "text-foreground hover:bg-secondary",
                             )}
                           >
@@ -347,9 +347,9 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                               navigateToResult(r);
                             }}
                             className={cn(
-                              "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
+                              "relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
                               activeIndex === globalIdx
-                                ? "bg-secondary text-foreground ring-1 ring-inset ring-border"
+                                ? "bg-primary/15 text-foreground before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
                                 : "text-foreground hover:bg-secondary",
                             )}
                           >
