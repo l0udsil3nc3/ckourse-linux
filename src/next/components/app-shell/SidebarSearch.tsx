@@ -55,6 +55,19 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         !!target?.isContentEditable;
+
+      // Ctrl/Cmd+F and Ctrl/Cmd+Space toggle search and block WebKit's
+      // find-in-page, so they always mean app search.
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.key.toLowerCase() === "f" || e.key === " ")
+      ) {
+        e.preventDefault();
+        if (open) closeModal();
+        else openModal();
+        return;
+      }
+
       const isSlash = e.key === "/" && !typing && !e.metaKey && !e.ctrlKey;
       const isCmdK = e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey);
       if (isSlash || isCmdK) {
@@ -76,11 +89,26 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
         e.preventDefault();
         setQuery(e.key);
         openModal();
+        return;
+      }
+      // Plain "d" goes home (skipped while typing, with modifiers, or while
+      // search itself is open).
+      if (
+        e.key.toLowerCase() === "d" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !open &&
+        !typing
+      ) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        navigate("/");
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, location.pathname, openModal, settings.type_to_search]);
+  }, [open, location.pathname, openModal, closeModal, navigate, settings.type_to_search]);
 
   const runSearch = useCallback((q: string) => {
     if (!q.trim()) {

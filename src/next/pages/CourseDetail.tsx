@@ -429,6 +429,52 @@ function CourseDetailInner({
     }
   }, [activeLesson, allLessons, course.id, onDataChange]);
 
+  const handlePrevLesson = useCallback(() => {
+    if (!activeLesson) return;
+    const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
+    if (idx <= 0) return;
+    const prev = allLessons[idx - 1];
+    if (videoTimeRef.current > 0) {
+      saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
+        reportError(err, "CourseDetail.handlePrevLesson", {
+          lessonId: activeLesson.id,
+          position: videoTimeRef.current,
+        }),
+      );
+    }
+    setActiveLessonId(prev.id);
+    setVideoTime(0);
+    videoTimeRef.current = 0;
+    setAutoPlay(true);
+    void setLastWatched(course.id, prev.id);
+    void onDataChange();
+  }, [activeLesson, allLessons, course.id, onDataChange]);
+
+  // Ctrl/Cmd+N: jump to the Notes tab and open a fresh note, as long as the
+  // course page is actually visible (keep-alive leaves it mounted in the back).
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key.toLowerCase() !== "n") return;
+      const t = e.target as HTMLElement;
+      if (
+        t instanceof HTMLInputElement ||
+        t instanceof HTMLTextAreaElement ||
+        t instanceof HTMLSelectElement ||
+        t.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setActiveTab("notes");
+      setEditingNoteId(null);
+      setShowEditor(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isVisible]);
+
   const handleToggleComplete = useCallback(
     async (lessonId: number) => {
       try {
@@ -732,6 +778,7 @@ function CourseDetailInner({
             onPlayStateChange={handlePlayStateChange}
             onEnded={handleVideoEnded}
             onNext={handleNextLesson}
+            onPrev={handlePrevLesson}
           />
 
           {activeLesson && (

@@ -203,3 +203,13 @@ export async function deleteCustomCategory(name: string): Promise<void> {
 export async function searchContent(query: string): Promise<SearchResult[]> {
   return invoke<SearchResult[]>("search_content", { query });
 }
+
+export interface ResumeTarget {
+  courseId: number;
+  lessonId: number;
+}
+
+/** The last-played lesson across the library, if anything was played yet. */
+export async function getResumeTarget(): Promise<ResumeTarget | null> {
+  return invoke<ResumeTarget | null>("get_resume_target");
+}

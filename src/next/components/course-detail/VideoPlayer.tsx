@@ -54,6 +54,7 @@ interface VideoPlayerProps {
   onPlayStateChange?: (playing: boolean) => void;
   onEnded?: () => void;
   onNext?: () => void;
+  onPrev?: () => void;
 }
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -227,6 +228,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   onPlayStateChange,
   onEnded,
   onNext,
+  onPrev,
 }, ref) {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -545,6 +547,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if ((e.target as HTMLElement).isContentEditable) return;
+      // Single-key shortcuts must not fire with modifiers held: ⌘K opens
+      // search, Ctrl+N starts a note, and so on.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const v = videoRef.current;
       switch (e.key) {
@@ -617,7 +622,17 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           cycleSubtitles();
           resetHideTimer();
           break;
+        case "n":
+          e.preventDefault();
+          onNext?.();
+          resetHideTimer();
+          break;
         case "p":
+          e.preventDefault();
+          onPrev?.();
+          resetHideTimer();
+          break;
+        case "v":
           e.preventDefault();
           togglePiP();
           break;
@@ -636,12 +651,26 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
               changeSpeed(SPEED_OPTIONS[idx + 1]);
           }
           break;
+        default:
+          // 0-9 jumps to 0%..90% of the video, like YouTube.
+          if (e.key.length === 1 && e.key >= "0" && e.key <= "9") {
+            e.preventDefault();
+            const d = v.duration;
+            if (Number.isFinite(d) && d > 0) {
+              const target = (Number(e.key) / 10) * d;
+              v.currentTime = target;
+              setVideoTime(target);
+              onTimeUpdate?.(target);
+              resetHideTimer();
+            }
+          }
+          break;
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [playbackSpeed, hasEnded, skipSeconds, resetHideTimer]);
+  }, [playbackSpeed, hasEnded, skipSeconds, resetHideTimer, onNext, onPrev, onTimeUpdate]);
 
   const togglePlay = useCallback(() => {
     if (!videoRef.current) return;
@@ -1648,7 +1677,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
             </div>
           )}
 
-          <ControlButton onClick={togglePiP} tooltip="Picture-in-Picture (P)">
+          <ControlButton onClick={togglePiP} tooltip="Picture-in-Picture (V)">
             <PictureInPicture className="size-4" />
           </ControlButton>
 

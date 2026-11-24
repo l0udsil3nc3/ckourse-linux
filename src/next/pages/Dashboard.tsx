@@ -1,6 +1,7 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { usePageVisible } from "@/next/hooks/usePageVisible";
+import { useState, useMemo, useEffect, useCallback, useRef, useContext } from "react";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { usePageVisible, ActivePathContext } from "@/next/hooks/usePageVisible";
+import { toast } from "sonner";
 import { useSettings } from "@/next/hooks/useSettings";
 import { getLevelInfo } from "@/next/lib/levels";
 import {
@@ -16,7 +17,7 @@ import { SearchInput } from "@/next/components/ui/search-input";
 import { Button } from "@/next/components/ui/button";
 import { EmptyState } from "@/next/components/ui/empty-state";
 import type { Course, DashboardStats, CourseCategory, CourseStatus } from "@/next/types";
-import { byLastWatched, getCourses, getDashboardStats } from "@/next/lib/store";
+import { byLastWatched, getCourses, getDashboardStats, getResumeTarget } from "@/next/lib/store";
 import { SegmentedControl } from "@/next/components/ui/segmented-control";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/next/components/ui/menu";
 
@@ -82,6 +83,12 @@ export function Dashboard({ className }: DashboardProps) {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  // Keep-alive leaves this page mounted in the background; its keys must stay
+  // dead while another page is showing.
+  const isActive = useContext(ActivePathContext) === "/";
 
   // Derive filter state from URL search params
   const search = searchParams.get("q") ?? "";
@@ -177,6 +184,86 @@ export function Dashboard({ className }: DashboardProps) {
 
     return result;
   }, [courses, search, category, status, sort]);
+
+  // Reset the keyboard selection whenever the visible set changes.
+  useEffect(() => {
+    setSelectedIndex(-1);
+  }, [search, category, status, sort]);
+
+  // Arrow keys move a selection across the course grid; Enter opens it and
+  // Space resumes the last-played lesson.
+  useEffect(() => {
+    if (!isActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (
+        t instanceof HTMLInputElement ||
+        t instanceof HTMLTextAreaElement ||
+        t instanceof HTMLSelectElement ||
+        t.isContentEditable
+      ) {
+        return;
+      }
+      if (e.key === " ") {
+        // Focused buttons/links handle space natively — don't steal it.
+        if (t instanceof HTMLButtonElement || t instanceof HTMLAnchorElement) return;
+        e.preventDefault();
+        getResumeTarget()
+          .then((target) => {
+            if (target) {
+              navigate(
+                `/course/${target.courseId}?lesson=${target.lessonId}&from=${encodeURIComponent(location.pathname + location.search)}`,
+              );
+            } else {
+              toast.info("Nothing to resume yet — play any lesson first.");
+            }
+          })
+          .catch(() => {});
+        return;
+      }
+      if (
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp" ||
+        e.key === "ArrowLeft" ||
+        e.key === "ArrowRight"
+      ) {
+        e.preventDefault();
+        const el = gridRef.current;
+        const cols = el
+          ? Math.max(1, window.getComputedStyle(el).gridTemplateColumns.split(" ").length)
+          : 1;
+        setSelectedIndex((i) => {
+          const len = filteredCourses.length;
+          if (len === 0) return -1;
+          if (i === -1) return 0;
+          let next = i;
+          if (e.key === "ArrowDown") next = i + cols;
+          else if (e.key === "ArrowUp") next = i - cols;
+          else if (e.key === "ArrowRight") next = i + 1;
+          else next = i - 1;
+          return Math.min(Math.max(next, 0), len - 1);
+        });
+      } else if (e.key === "Enter" && selectedIndex >= 0) {
+        const course = filteredCourses[selectedIndex];
+        if (course) {
+          e.preventDefault();
+          navigate(
+            `/course/${course.id}?from=${encodeURIComponent(location.pathname + location.search)}`,
+          );
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isActive, filteredCourses, selectedIndex, navigate, location]);
+
+  useEffect(() => {
+    if (selectedIndex < 0) return;
+    gridRef.current
+      ?.querySelector(`[data-course-index="${selectedIndex}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
 
   const availableCategories = useMemo(() => {
     const cats = new Set(courses.map((c) => c.category));
@@ -329,9 +416,20 @@ export function Dashboard({ className }: DashboardProps) {
         </div>
 
         {filteredCourses.length > 0 ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-x-6 gap-y-8">
-            {filteredCourses.map((course) => (
-              <div key={course.id}>
+          <div
+            ref={gridRef}
+            className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-x-6 gap-y-8"
+          >
+            {filteredCourses.map((course, index) => (
+              <div
+                key={course.id}
+                data-course-index={index}
+                className={cn(
+                  "rounded-xl",
+                  selectedIndex === index &&
+                    "ring-2 ring-primary ring-offset-2 ring-offset-background",
+                )}
+              >
                 <CourseCard course={course} onBookmarkChange={loadCourses} />
               </div>
             ))}

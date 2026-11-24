@@ -11,6 +11,7 @@ import logoLight from "@/next/assets/icons/logo-light.svg";
 import { spring, navigationItems } from "./constants";
 import { SidebarButton } from "./SidebarButton";
 import { SidebarSearch } from "./SidebarSearch";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { LevelBadge, RecentCourses, useSidebarData } from "./SidebarExtras";
 
 interface AppShellProps {
@@ -100,9 +101,12 @@ export function AppShell({ children }: AppShellProps) {
           style={{ height: TOOLBAR_H }}
         >
           {!effectiveCollapsed && !isSmallScreen && (
-            <button onClick={() => setCollapsed(true)} aria-label="Hide sidebar" title="Hide sidebar (⌘\)" className={toolbarButton}>
-              <SidebarSimple className="size-[18px]" />
-            </button>
+            <>
+              <ShortcutsDialog />
+              <button onClick={() => setCollapsed(true)} aria-label="Hide sidebar" title="Hide sidebar (⌘\)" className={toolbarButton}>
+                <SidebarSimple className="size-[18px]" />
+              </button>
+            </>
           )}
         </div>
 
