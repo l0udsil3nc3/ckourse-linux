@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   MagnifyingGlassIcon as MagnifyingGlass,
   BookOpenIcon as BookOpen,
+  FolderOpenIcon as FolderOpen,
   PlayCircleIcon as PlayCircle,
   XIcon as X,
 } from "@phosphor-icons/react";
@@ -137,8 +138,12 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     }
     searchContent(q).then((res) => {
       setResults(res);
-      // Highlight the top hit so Enter and the arrow keys have a visible target.
-      setActiveIndex(res.length > 0 ? 0 : -1);
+      // Index against the rows actually rendered (course, folder, lesson) so
+      // arrow keys move one visible row at a time.
+      const visible = res.filter(
+        (r) => r.kind === "course" || r.kind === "section" || r.kind === "lesson",
+      );
+      setActiveIndex(visible.length > 0 ? 0 : -1);
     });
   }, []);
 
@@ -154,7 +159,10 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
       // CourseDetail reads the lesson from ?lesson= (same as favorites and
       // notes); router state is ignored, so navigating with it opens the
       // default lesson instead of the one the user clicked.
-      if (result.kind === "lesson" && result.lessonId != null) {
+      if (
+        (result.kind === "lesson" || result.kind === "section") &&
+        result.lessonId != null
+      ) {
         const from = encodeURIComponent(location.pathname + location.search);
         navigate(`/course/${result.courseId}?lesson=${result.lessonId}&from=${from}`);
       } else {
@@ -165,6 +173,12 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     [navigate, location, closeModal],
   );
 
+  // Backend order is courses, folders, lessons — keep it for keyboard indices.
+  const visibleResults = useMemo(
+    () => results.filter((r) => r.kind === "course" || r.kind === "section" || r.kind === "lesson"),
+    [results],
+  );
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // Keep these keys inside the dialog: the player's window-level handler
     // would otherwise treat arrows as seeks when focus is on a result row.
@@ -173,21 +187,22 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+      setActiveIndex((i) => Math.min(i + 1, visibleResults.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIndex((i) => Math.max(i - 1, -1));
-    } else if (e.key === "Enter" && results.length > 0) {
+    } else if (e.key === "Enter" && visibleResults.length > 0) {
       e.preventDefault();
-      navigateToResult(results[Math.max(activeIndex, 0)]);
+      navigateToResult(visibleResults[Math.max(activeIndex, 0)]);
     } else if (e.key === "Escape") {
       closeModal();
     }
   };
 
-  const courseResults = results.filter((r) => r.kind === "course");
-  const lessonResults = results.filter((r) => r.kind === "lesson");
-  const hasResults = results.length > 0;
+  const courseResults = visibleResults.filter((r) => r.kind === "course");
+  const sectionResults = visibleResults.filter((r) => r.kind === "section");
+  const lessonResults = visibleResults.filter((r) => r.kind === "lesson");
+  const hasResults = visibleResults.length > 0;
 
   return (
     <>
@@ -293,7 +308,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                         </span>
                       </div>
                       {courseResults.map((r) => {
-                        const globalIdx = results.indexOf(r);
+                        const globalIdx = visibleResults.indexOf(r);
                         return (
                           <button
                             ref={setItemRef(globalIdx)}
@@ -326,9 +341,58 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                     </div>
                   )}
 
-                  {lessonResults.length > 0 && (
+                  {sectionResults.length > 0 && (
                     <div className={cn(courseResults.length > 0 && "mt-1")}>
                       {courseResults.length > 0 && (
+                        <div className="mx-4 my-1 h-px bg-border" />
+                      )}
+                      <div className="px-4 pb-1 pt-2">
+                        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                          Folders
+                        </span>
+                      </div>
+                      {sectionResults.map((r) => {
+                        const globalIdx = visibleResults.indexOf(r);
+                        return (
+                          <button
+                            ref={setItemRef(globalIdx)}
+                            key={`section-${r.courseId}-${r.lessonId}`}
+                            onPointerDown={(e) => {
+                              e.preventDefault();
+                              navigateToResult(r);
+                            }}
+                            className={cn(
+                              "flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors",
+                              activeIndex === globalIdx
+                                ? "bg-sidebar-accent font-medium text-sidebar-foreground"
+                                : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                            )}
+                          >
+                            <span
+                              className="flex size-7 shrink-0 items-center justify-center rounded-lg"
+                              style={{ backgroundColor: `${courseColor(r.accentColor)}22` }}
+                            >
+                              <FolderOpen
+                                className="size-4"
+                                style={{ color: courseColor(r.accentColor) }}
+                                weight="bold"
+                              />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate font-sans text-sm">{r.lessonTitle}</div>
+                              <div className="truncate font-sans text-xs text-muted-foreground">
+                                {r.courseTitle}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {lessonResults.length > 0 && (
+                    <div className={cn((courseResults.length > 0 || sectionResults.length > 0) && "mt-1")}>
+                      {(courseResults.length > 0 || sectionResults.length > 0) && (
                         <div className="mx-4 my-1 h-px bg-border" />
                       )}
                       <div className="px-4 pb-1 pt-2">
@@ -337,7 +401,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
                         </span>
                       </div>
                       {lessonResults.map((r) => {
-                        const globalIdx = results.indexOf(r);
+                        const globalIdx = visibleResults.indexOf(r);
                         return (
                           <button
                             ref={setItemRef(globalIdx)}
