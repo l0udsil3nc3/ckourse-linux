@@ -98,6 +98,7 @@ pub struct NoteWithCourse {
     pub updated_at: String,
     pub course_title: String,
     pub accent_color: String,
+    pub video_path: String,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -1156,9 +1157,11 @@ pub fn delete_course(conn: &Connection, course_id: i64) -> SqlResult<()> {
 pub fn get_all_notes(conn: &Connection) -> SqlResult<Vec<NoteWithCourse>> {
     let mut stmt = conn.prepare(
         "SELECT n.id, n.course_id, n.lesson_id, n.lesson_title, n.content,
-                n.created_at, n.updated_at, c.title, c.accent_color
+                n.created_at, n.updated_at, c.title, c.accent_color,
+                COALESCE(NULLIF(n.video_path, ''), l.video_path, '')
          FROM notes n
          JOIN courses c ON c.id = n.course_id
+         LEFT JOIN lessons l ON l.id = n.lesson_id
          ORDER BY n.updated_at DESC",
     )?;
 
@@ -1174,6 +1177,7 @@ pub fn get_all_notes(conn: &Connection) -> SqlResult<Vec<NoteWithCourse>> {
                 updated_at: row.get(6)?,
                 course_title: row.get(7)?,
                 accent_color: row.get(8)?,
+                video_path: row.get(9)?,
             })
         })?
         .collect::<SqlResult<Vec<_>>>()?;
@@ -2146,6 +2150,26 @@ pub fn count_courses_for_server(conn: &Connection, id: &str) -> SqlResult<i64> {
 #[cfg(test)]
 mod tests {
     use super::calculate_level;
+
+    #[test]
+    fn all_notes_include_video_paths_even_after_lesson_removal() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE courses(id INTEGER, title TEXT, accent_color TEXT);
+             CREATE TABLE lessons(id INTEGER, video_path TEXT);
+             CREATE TABLE notes(id INTEGER, course_id INTEGER, lesson_id INTEGER,
+                 lesson_title TEXT, content TEXT, created_at TEXT, updated_at TEXT,
+                 video_path TEXT);
+             INSERT INTO courses VALUES(1, 'Course', '#123456');
+             INSERT INTO lessons VALUES(1, '/local/lesson.mp4');
+             INSERT INTO notes VALUES(1,1,1,'Lesson','note','today','today','');
+             INSERT INTO notes VALUES(2,1,99,'Removed','note','today','today','/local/removed.mp4');"
+        ).unwrap();
+        let notes = super::get_all_notes(&conn).unwrap();
+        assert_eq!(notes.iter().find(|n| n.id == 1).unwrap().video_path, "/local/lesson.mp4");
+        assert_eq!(notes.iter().find(|n| n.id == 2).unwrap().video_path, "/local/removed.mp4");
+        assert!(serde_json::to_value(&notes[0]).unwrap().get("videoPath").is_some());
+    }
 
     #[test]
     fn level_boundaries() {

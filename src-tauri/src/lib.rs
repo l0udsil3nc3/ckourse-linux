@@ -71,6 +71,7 @@ pub fn run() {
             commands::reset_course_progress,
             commands::delete_course,
             commands::get_all_notes,
+            commands::get_note_frame,
             commands::get_course_notes,
             commands::add_note,
             commands::update_note,

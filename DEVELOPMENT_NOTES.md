@@ -113,6 +113,17 @@ The main implementation is in `src-tauri/src/db.rs`,
 
 ## Known issues and unverified areas
 
+- **1.3 note timestamp thumbnails:** the all-notes IPC response now includes
+  `videoPath` (the vendored frontend already expected it). Local-video stills
+  are extracted by the bundled FFmpeg through the note-id-based
+  `get_note_frame` command, not browser canvas readback. Accurate input seeking
+  decodes from the preceding keyframe to the requested timestamp; originals
+  are never rewritten. Small JPEGs are cached under the app cache directory,
+  keyed by source path/size/modification time and timestamp. Extraction is
+  serialized with a 15-second process timeout. Remote videos and notes without
+  a timestamp retain the course cover, matching upstream's fallback behavior.
+  Local hover playback remains browser-based.
+
 - **Dashboard sidebar button can land on the previous page instead of home
   (deferred to a 2.0.x point update).** Verified against the 2.0.0 AppImage:
   after search-driven navigation, clicking Dashboard restores a remembered

@@ -62,6 +62,7 @@ export function NoteCard({ note, showCourse, time, highlight = "", onStartEdit, 
         className="m-1.5 mb-0 block overflow-hidden rounded-[11px]"
       >
         <MomentFrame
+          noteId={note.id}
           courseTitle={note.courseTitle}
           accentColor={note.accentColor}
           videoPath={note.videoPath}

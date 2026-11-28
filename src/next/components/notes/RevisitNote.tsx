@@ -63,6 +63,7 @@ export function RevisitNote({ notes, className }: RevisitNoteProps) {
         style={{ animation: `card-in 400ms ${EASE_OUT} both` }}
       >
         <MomentFrame
+          noteId={note.id}
           courseTitle={note.courseTitle}
           accentColor={note.accentColor}
           videoPath={note.videoPath}
