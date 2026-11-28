@@ -96,7 +96,8 @@ export async function setLastWatched(
   courseId: number,
   lessonId: number,
 ): Promise<void> {
-  return invoke("set_last_watched", { courseId, lessonId });
+  await invoke("set_last_watched", { courseId, lessonId });
+  window.dispatchEvent(new Event(PROGRESS_CHANGE_EVENT));
 }
 
 export async function getAllNotes(): Promise<NoteWithCourse[]> {
@@ -213,6 +214,24 @@ export interface ResumeTarget {
 export async function getResumeTarget(): Promise<ResumeTarget | null> {
   return invoke<ResumeTarget | null>("get_resume_target");
 }
+
+export interface RecentLesson {
+  lessonId: number;
+  courseId: number;
+  courseTitle: string;
+  lessonTitle: string;
+  accentColor: string;
+  lastPosition: number;
+  duration: number;
+  lastWatchedAt: string;
+}
+
+/** Last played videos across the whole library, newest first. */
+export async function getRecentLessons(limit = 3): Promise<RecentLesson[]> {
+  return invoke<RecentLesson[]>("get_recent_lessons", { limit });
+}
+
+export const PROGRESS_CHANGE_EVENT = "ckourse-progress-change";
 
 export interface CourseFileScan {
   added: { path: string; title: string; sectionTitle: string }[];

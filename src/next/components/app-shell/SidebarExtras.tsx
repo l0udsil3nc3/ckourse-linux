@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FireIcon as Fire, PlayIcon as Play } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
 import type { DashboardStats } from "@/next/types";
 import {
-  byLastWatched,
-  getCourseDetail,
-  getCourses,
   getDashboardStats,
+  getRecentLessons,
+  PROGRESS_CHANGE_EVENT,
 } from "@/next/lib/store";
 import { courseColor } from "@/next/lib/color";
 import { getLevelFraction, getLevelInfo } from "@/next/lib/levels";
@@ -37,44 +36,42 @@ export function useSidebarData() {
   const [recent, setRecent] = useState<RecentLesson[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const prevPathRef = useRef<string | null>(null);
+  const loadIdRef = useRef(0);
+
+  const load = useCallback(async () => {
+    const id = ++loadIdRef.current;
+    const [lessons, s] = await Promise.all([
+      getRecentLessons(3).catch(() => []),
+      getDashboardStats().catch(() => null),
+    ]);
+    if (id !== loadIdRef.current) return;
+    setRecent(
+      lessons.map((l) => ({
+        id: l.lessonId,
+        courseId: l.courseId,
+        courseTitle: l.courseTitle,
+        title: l.lessonTitle,
+        accentColor: l.accentColor,
+        position: l.lastPosition,
+        duration: l.duration,
+      })),
+    );
+    if (s) setStats(s);
+  }, []);
 
   useEffect(() => {
     const prev = prevPathRef.current;
     prevPathRef.current = location.pathname;
     if (prev !== null && !changesProgress(prev) && location.pathname !== "/") return;
-    let alive = true;
-    Promise.all([getCourses(), getDashboardStats()])
-      .then(async ([courses, s]) => {
-        if (!alive) return;
-        const top = byLastWatched(courses ?? []).slice(0, 3);
-        const details = await Promise.all(
-          top.map((c) => getCourseDetail(c.id).catch(() => null)),
-        );
-        if (!alive) return;
-        const lessons: RecentLesson[] = [];
-        top.forEach((course, i) => {
-          const all = details[i]?.sections.flatMap((section) => section.lessons) ?? [];
-          const lesson =
-            all.find((l) => l.isLastWatched) ?? all.find((l) => l.lastPosition > 0);
-          if (!lesson) return;
-          lessons.push({
-            id: lesson.id,
-            courseId: course.id,
-            courseTitle: course.title,
-            title: lesson.title,
-            accentColor: course.accentColor,
-            position: lesson.lastPosition,
-            duration: lesson.duration,
-          });
-        });
-        setRecent(lessons);
-        setStats(s);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [location.pathname]);
+    void load();
+  }, [load, location.pathname]);
+
+  // Playback starts in several places that never leave the course page, so a
+  // path-only refresh misses them. Refresh directly when a lesson is marked.
+  useEffect(() => {
+    window.addEventListener(PROGRESS_CHANGE_EVENT, load);
+    return () => window.removeEventListener(PROGRESS_CHANGE_EVENT, load);
+  }, [load]);
 
   return { recent, stats };
 }

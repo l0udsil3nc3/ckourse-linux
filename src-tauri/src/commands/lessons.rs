@@ -29,6 +29,15 @@ pub fn get_resume_target(
 }
 
 #[tauri::command]
+pub fn get_recent_lessons(
+    state: tauri::State<'_, DbState>,
+    limit: usize,
+) -> Result<Vec<db::RecentLesson>, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    db::get_recent_lessons(&conn, limit).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn save_lesson_position(
     state: tauri::State<'_, DbState>,
     lesson_id: i64,

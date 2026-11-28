@@ -139,6 +139,50 @@ pub fn get_resume_target(conn: &Connection) -> SqlResult<Option<ResumeTarget>> {
     Ok(rows.next().transpose()?)
 }
 
+/// A recently played video, independent of how many came from the same course.
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentLesson {
+    pub lesson_id: i64,
+    pub course_id: i64,
+    pub course_title: String,
+    pub lesson_title: String,
+    pub accent_color: String,
+    pub last_position: f64,
+    pub duration: i64,
+    pub last_watched_at: String,
+}
+
+pub fn get_recent_lessons(
+    conn: &Connection,
+    limit: usize,
+) -> SqlResult<Vec<RecentLesson>> {
+    let limit = limit.clamp(1, 10) as i64;
+    let mut stmt = conn.prepare(
+        "SELECT l.id, s.course_id, c.title, l.title, c.accent_color,
+                l.last_position, l.duration, l.last_watched_at
+         FROM lessons l
+         JOIN sections s ON s.id = l.section_id
+         JOIN courses c ON c.id = s.course_id
+         WHERE l.last_watched_at IS NOT NULL
+         ORDER BY l.last_watched_at DESC
+         LIMIT ?1",
+    )?;
+    let rows = stmt.query_map(params![limit], |row| {
+        Ok(RecentLesson {
+            lesson_id: row.get(0)?,
+            course_id: row.get(1)?,
+            course_title: row.get(2)?,
+            lesson_title: row.get(3)?,
+            accent_color: row.get(4)?,
+            last_position: row.get(5)?,
+            duration: row.get(6)?,
+            last_watched_at: row.get(7)?,
+        })
+    })?;
+    rows.collect()
+}
+
 #[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Subtitle {
@@ -202,7 +246,8 @@ pub fn init_db(app_data_dir: &Path) -> SqlResult<Connection> {
             completed INTEGER NOT NULL DEFAULT 0,
             is_last_watched INTEGER NOT NULL DEFAULT 0,
             duration INTEGER NOT NULL DEFAULT 0,
-            last_position REAL NOT NULL DEFAULT 0
+            last_position REAL NOT NULL DEFAULT 0,
+            last_watched_at TEXT
         );
 
         CREATE TABLE IF NOT EXISTS subtitles (
@@ -277,6 +322,7 @@ pub fn init_db(app_data_dir: &Path) -> SqlResult<Connection> {
         CREATE INDEX IF NOT EXISTS idx_sections_course_id ON sections(course_id);
         CREATE INDEX IF NOT EXISTS idx_lessons_section_id ON lessons(section_id);
         CREATE INDEX IF NOT EXISTS idx_lessons_completed ON lessons(completed);
+        CREATE INDEX IF NOT EXISTS idx_lessons_last_watched_at ON lessons(last_watched_at DESC);
         CREATE INDEX IF NOT EXISTS idx_notes_course_id ON notes(course_id);
         CREATE INDEX IF NOT EXISTS idx_subtitles_lesson_id ON subtitles(lesson_id);
         CREATE INDEX IF NOT EXISTS idx_resources_course_id ON resources(course_id);
@@ -322,6 +368,19 @@ pub fn init_db(app_data_dir: &Path) -> SqlResult<Connection> {
     // Migrations for existing databases
     let _ =
         conn.execute_batch("ALTER TABLE lessons ADD COLUMN last_position REAL NOT NULL DEFAULT 0;");
+
+    // Per-lesson watch time. `is_last_watched` only remembers one lesson per
+    // course; this keeps a real history so the sidebar can show the last few
+    // videos across all courses, including several from the same course.
+    let _ = conn.execute_batch("ALTER TABLE lessons ADD COLUMN last_watched_at TEXT;");
+    let _ = conn.execute_batch(
+        "UPDATE lessons SET last_watched_at = (
+             SELECT c.last_watched FROM sections s
+             JOIN courses c ON c.id = s.course_id
+             WHERE s.id = lessons.section_id
+         )
+         WHERE last_watched_at IS NULL AND is_last_watched = 1;",
+    );
 
     // Source type (local folder vs Google Drive) for existing databases
     let _ = conn
@@ -958,13 +1017,15 @@ pub fn set_last_watched(conn: &Connection, course_id: i64, lesson_id: i64) -> Sq
         params![course_id],
     )?;
 
-    // Set the new one
+    let now = chrono_now();
+    // Millisecond precision keeps same-second lesson switches in order.
+    let watched_at = chrono_now_millis();
+    // Keep both the per-course marker and a global watch timestamp.
     conn.execute(
-        "UPDATE lessons SET is_last_watched = 1 WHERE id = ?1",
-        params![lesson_id],
+        "UPDATE lessons SET is_last_watched = 1, last_watched_at = ?2 WHERE id = ?1",
+        params![lesson_id, watched_at],
     )?;
 
-    let now = chrono_now();
     conn.execute(
         "UPDATE courses SET last_watched = ?1, updated_at = ?1 WHERE id = ?2",
         params![now, course_id],
@@ -1684,6 +1745,14 @@ pub fn delete_custom_category(conn: &Connection, name: &str) -> SqlResult<()> {
 }
 
 // --- Helpers ---
+
+fn chrono_now_millis() -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_millis();
+    format!("{}.{:03}", chrono_now(), millis)
+}
 
 fn chrono_now() -> String {
     // Simple ISO 8601 timestamp without external crate
