@@ -322,7 +322,6 @@ pub fn init_db(app_data_dir: &Path) -> SqlResult<Connection> {
         CREATE INDEX IF NOT EXISTS idx_sections_course_id ON sections(course_id);
         CREATE INDEX IF NOT EXISTS idx_lessons_section_id ON lessons(section_id);
         CREATE INDEX IF NOT EXISTS idx_lessons_completed ON lessons(completed);
-        CREATE INDEX IF NOT EXISTS idx_lessons_last_watched_at ON lessons(last_watched_at DESC);
         CREATE INDEX IF NOT EXISTS idx_notes_course_id ON notes(course_id);
         CREATE INDEX IF NOT EXISTS idx_subtitles_lesson_id ON subtitles(lesson_id);
         CREATE INDEX IF NOT EXISTS idx_resources_course_id ON resources(course_id);
@@ -373,6 +372,9 @@ pub fn init_db(app_data_dir: &Path) -> SqlResult<Connection> {
     // course; this keeps a real history so the sidebar can show the last few
     // videos across all courses, including several from the same course.
     let _ = conn.execute_batch("ALTER TABLE lessons ADD COLUMN last_watched_at TEXT;");
+    let _ = conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_lessons_last_watched_at ON lessons(last_watched_at DESC);",
+    );
     let _ = conn.execute_batch(
         "UPDATE lessons SET last_watched_at = (
              SELECT c.last_watched FROM sections s
