@@ -236,6 +236,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
   const pendingSeekRef = useRef<number | null>(null);
+  const pendingTargetRef = useRef<number | null>(null);
+  const coalesceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelDragRef = useRef<(() => void) | null>(null);
 
   // Dim pulse that softens the flash while the decoder fetches a seek target.
   const { settings } = useSettings();
@@ -252,21 +255,62 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     // The sink presents the new frame within ~100 ms of `seeked`.
     veilTimerRef.current = setTimeout(() => setSeekVeil(false), 100);
   }, []);
-  useEffect(
-    () => () => {
-      if (veilTimerRef.current) clearTimeout(veilTimerRef.current);
-    },
-    [],
-  );
+
+  // Each currentTime write flushes the video pipeline. Avoid no-op seeks and
+  // use one path for user-initiated jumps, including the optional pre-dim.
+  const commitSeek = useCallback((target: number) => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(target) || !Number.isFinite(video.duration)) return;
+    const clamped = Math.max(0, Math.min(video.duration, target));
+    if (Math.abs(clamped - video.currentTime) < 0.005) return;
+    raiseVeil();
+    video.currentTime = clamped;
+  }, [raiseVeil]);
+
+  const cancelPendingSeek = useCallback(() => {
+    if (coalesceTimerRef.current !== null) clearTimeout(coalesceTimerRef.current);
+    coalesceTimerRef.current = null;
+    pendingTargetRef.current = null;
+  }, []);
+
+  // The first skip stays responsive. Further presses during the 250 ms quiet
+  // window accumulate into one final seek, rather than repeatedly flushing.
+  const pressSeek = useCallback((amount: number) => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration)) return;
+    const pending = coalesceTimerRef.current !== null;
+    if (pending) clearTimeout(coalesceTimerRef.current!);
+    const base = pendingTargetRef.current ?? video.currentTime;
+    const target = Math.max(0, Math.min(video.duration, base + amount));
+    setVideoTime(target);
+    if (pending) {
+      pendingTargetRef.current = target;
+    } else {
+      commitSeek(target);
+    }
+    coalesceTimerRef.current = setTimeout(() => {
+      coalesceTimerRef.current = null;
+      const finalTarget = pendingTargetRef.current;
+      pendingTargetRef.current = null;
+      if (finalTarget !== null) commitSeek(finalTarget);
+    }, 250);
+  }, [commitSeek]);
+
+  useEffect(() => () => {
+    cancelPendingSeek();
+    cancelDragRef.current?.();
+    if (veilTimerRef.current) clearTimeout(veilTimerRef.current);
+  }, [cancelPendingSeek]);
   // Track whether we've applied initial setup for the current lesson
   const initialSeekAppliedRef = useRef<number | null>(null);
 
   useImperativeHandle(ref, () => ({
     seekTo(seconds: number) {
       if (videoRef.current) {
+        cancelPendingSeek();
         // Until the lesson's start position is applied it would overwrite this seek, so hand it over
         if (videoRef.current.readyState < 1 || initialSeekAppliedRef.current === null) pendingSeekRef.current = seconds;
-        if (videoRef.current.readyState >= 1) videoRef.current.currentTime = seconds;
+        else commitSeek(seconds);
         setVideoTime(seconds);
         onTimeUpdate?.(seconds);
       }
@@ -276,7 +320,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
         videoRef.current.pause();
       }
     },
-  }), [onTimeUpdate]);
+  }), [cancelPendingSeek, commitSeek, onTimeUpdate]);
 
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
@@ -411,6 +455,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
   // Reset state when lesson changes
   useEffect(() => {
+    cancelPendingSeek();
+    cancelDragRef.current?.();
+    if (veilTimerRef.current) clearTimeout(veilTimerRef.current);
+    setSeekVeil(false);
+    isSeekingRef.current = false;
+    setIsSeeking(false);
     setHasEnded(false);
     setVideoTime(0);
     setVideoDuration(0);
@@ -426,7 +476,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     setParsedTracks(new Map());
     setBuffered(0);
     starvedRef.current = false;
-  }, [lesson?.id]);
+  }, [cancelPendingSeek, lesson?.id]);
 
   // Restore subtitle selection by language when lesson changes
   useEffect(() => {
@@ -574,12 +624,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           break;
         case "ArrowLeft":
           e.preventDefault();
-          v.currentTime = Math.max(0, v.currentTime - skipSeconds);
+          pressSeek(-skipSeconds);
           resetHideTimer();
           break;
         case "ArrowRight":
           e.preventDefault();
-          v.currentTime = Math.min(v.duration, v.currentTime + skipSeconds);
+          pressSeek(skipSeconds);
           resetHideTimer();
           break;
         case "ArrowUp":
@@ -609,12 +659,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           break;
         case "j":
           e.preventDefault();
-          v.currentTime = Math.max(0, v.currentTime - skipSeconds);
+          pressSeek(-skipSeconds);
           resetHideTimer();
           break;
         case "l":
           e.preventDefault();
-          v.currentTime = Math.min(v.duration, v.currentTime + skipSeconds);
+          pressSeek(skipSeconds);
           resetHideTimer();
           break;
         case "c":
@@ -658,7 +708,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
             const d = v.duration;
             if (Number.isFinite(d) && d > 0) {
               const target = (Number(e.key) / 10) * d;
-              v.currentTime = target;
+              cancelPendingSeek();
+              commitSeek(target);
               setVideoTime(target);
               onTimeUpdate?.(target);
               resetHideTimer();
@@ -670,7 +721,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [playbackSpeed, hasEnded, skipSeconds, resetHideTimer, onNext, onPrev, onTimeUpdate]);
+  }, [playbackSpeed, hasEnded, skipSeconds, resetHideTimer, onNext, onPrev, onTimeUpdate, pressSeek, cancelPendingSeek, commitSeek]);
 
   const togglePlay = useCallback(() => {
     if (!videoRef.current) return;
@@ -791,32 +842,27 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
   const skipForward = useCallback(() => {
     if (!videoRef.current) return;
-    videoRef.current.currentTime = Math.min(
-      videoRef.current.duration,
-      videoRef.current.currentTime + skipSeconds,
-    );
+    pressSeek(skipSeconds);
     resetHideTimer();
-  }, [resetHideTimer, skipSeconds]);
+  }, [pressSeek, resetHideTimer, skipSeconds]);
 
   const skipBackward = useCallback(() => {
     if (!videoRef.current) return;
-    videoRef.current.currentTime = Math.max(
-      0,
-      videoRef.current.currentTime - skipSeconds,
-    );
+    pressSeek(-skipSeconds);
     resetHideTimer();
-  }, [resetHideTimer, skipSeconds]);
+  }, [pressSeek, resetHideTimer, skipSeconds]);
 
   const handleReplay = useCallback(() => {
     if (!videoRef.current) return;
-    videoRef.current.currentTime = 0;
+    cancelPendingSeek();
+    commitSeek(0);
     safePlay(videoRef.current, {
       trigger: "replay",
       lessonId: lesson?.id,
       videoPath: lesson?.videoPath,
     });
     setHasEnded(false);
-  }, [lesson?.id, lesson?.videoPath]);
+  }, [cancelPendingSeek, commitSeek, lesson?.id, lesson?.videoPath]);
 
   const handleDoubleClick = useCallback(() => {
     toggleFullscreen();
@@ -845,8 +891,10 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     // While dragging the seek bar the drag owns the playhead display.
     if (isSeekingRef.current) return;
     const t = videoRef.current.currentTime;
-    setVideoTime(t);
-    onTimeUpdate?.(t);
+    if (coalesceTimerRef.current === null) {
+      setVideoTime(t);
+      onTimeUpdate?.(t);
+    }
     updateBuffered();
   }, [onTimeUpdate, updateBuffered]);
 
@@ -936,6 +984,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const handleRetry = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
+    cancelPendingSeek();
     if (needsPreparation && !videoSrc) {
       setPrepareAttempt((attempt) => attempt + 1);
       return;
@@ -953,7 +1002,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
       v.removeEventListener("loadedmetadata", onReady);
     };
     v.addEventListener("loadedmetadata", onReady);
-  }, [videoTime, lesson?.id, lesson?.videoPath, needsPreparation, videoSrc]);
+  }, [cancelPendingSeek, videoTime, lesson?.id, lesson?.videoPath, needsPreparation, videoSrc]);
 
   // Decide which load-error message to show. Drive lessons can fail because the
   // access/refresh token lapsed (test-mode tokens expire ~weekly), which looks
@@ -1020,39 +1069,42 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
   const handleSeekMouseDown = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
-      if (!videoRef.current || !videoDuration) return;
+      const video = videoRef.current;
+      if (!video || !Number.isFinite(videoDuration) || videoDuration <= 0) return;
       e.preventDefault();
+      cancelDragRef.current?.();
+      cancelPendingSeek();
       setIsSeeking(true);
       isSeekingRef.current = true;
+      raiseVeil();
 
-      const commit = (r: number) => {
-        if (videoRef.current) videoRef.current.currentTime = r * videoDuration;
-      };
       let ratio = getSeekRatio(e);
       setVideoTime(ratio * videoDuration);
-      // Local files scrub live. Remote sources commit only on release — every
-      // scrub position would otherwise fire its own network fetches, and on a
-      // slow connection those bury the position the user actually lands on.
-      if (!isRemoteSource) commit(ratio);
 
       const handleMouseMove = (ev: MouseEvent) => {
         ratio = getSeekRatio(ev);
         setVideoTime(ratio * videoDuration);
-        if (!isRemoteSource) commit(ratio);
       };
 
       const handleMouseUp = () => {
-        commit(ratio);
+        if (videoRef.current === video) commitSeek(ratio * videoDuration);
+        // A no-op seek does not emit seeked, so also release the pre-dim here.
+        releaseVeil();
         setIsSeeking(false);
         isSeekingRef.current = false;
+        cancelDragRef.current?.();
+      };
+
+      cancelDragRef.current = () => {
         window.removeEventListener("mousemove", handleMouseMove);
         window.removeEventListener("mouseup", handleMouseUp);
+        cancelDragRef.current = null;
       };
 
       window.addEventListener("mousemove", handleMouseMove);
       window.addEventListener("mouseup", handleMouseUp);
     },
-    [videoDuration, isRemoteSource],
+    [cancelPendingSeek, commitSeek, raiseVeil, releaseVeil, videoDuration],
   );
 
   const handleSeekHover = useCallback(
