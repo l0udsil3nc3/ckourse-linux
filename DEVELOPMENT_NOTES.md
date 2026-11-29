@@ -441,3 +441,16 @@ shorter"** and has approved building the AppImage. This is qualitative manual
 confirmation, not a measured end-to-end duration. Proceed with AppImage-only
 packaging, isolated boot smoke-test, and replacement of the two preview copies;
 leave stable installation unchanged.
+
+AppImage result: AppImage-only build completed with **1 bundle** (DEB/RPM
+skipped). Missing updater signing is expected. Preview repack used only the
+`ckourse-preview` desktop name; application/database identity is unchanged.
+An isolated-XDG 12-second boot smoke-test returned **124** (stayed running);
+this is a boot check, not playback or full UI verification. The bundled-plugin
+startup warning was present, as in prior builds. Installed atomically:
+- `~/AppImages/ckoursepreview.appimage`
+- `~/Documents/ckourse_linux-2.1.0-design-preview.appimage`
+- SHA256 for both:
+  `8c7c0855f82e4702e40bc0bf872d5119bcea703602ce93452b84ae5085df1194`
+Stable `~/AppImages/ckourse_linux.appimage` was not replaced. Restart
+ckourse-preview to load the update. Nothing pushed or released.
