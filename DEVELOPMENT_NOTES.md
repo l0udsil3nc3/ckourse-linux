@@ -689,3 +689,12 @@ were ported, per user decision.
 - 29 UX tests and `npm run build` pass; the build now emits one CSS chunk and one
   main JS chunk instead of two design bundles. Packaged-app verification is
   pending.
+
+Deprecated-design preview (2026-11-29): built AppImage-only from commit 66a6851,
+smoke-tested via FUSE (exit 124) and installed atomically to both preview paths.
+SHA256 for both copies:
+`b4efbf3420f0eb6160be283d16c1d4ea1d3a8bf28779c84500f29e673d47775b`.
+The bundle contains only `index-CzlTTsaO.js` / `index-DTb_8no5.css` (one design),
+down from two design bundles before deprecation. Stable
+`~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
+released. User verification of the packaged app is pending.
