@@ -709,6 +709,7 @@ atomically to `~/AppImages/ckourse_linux.appimage` (SHA256
 The existing `~/.local/share/applications/ckourse_linux.desktop` already points
 at that path, so no launcher change was needed. The embedded bundle is
 `index-CzlTTsaO.js` and the embedded desktop Name is `Ckourse Linux`.
-The preview copies and launcher were left in place but are no longer maintained;
-no preview updates will be made going forward. Nothing pushed, merged or
-released.
+The preview copies and launcher were left in place. The user clarified that the
+preview remains the test channel: future changes are installed there first and
+only promoted to `~/AppImages/ckourse_linux.appimage` after approval. Nothing
+pushed, merged or released.
