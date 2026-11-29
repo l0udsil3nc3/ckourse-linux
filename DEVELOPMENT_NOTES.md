@@ -544,3 +544,14 @@ Ctrl+Q: added a shared `isQuitShortcut` helper, wired it to both 1.3 and legacy
 shells with `getCurrentWindow().close()`, listed it in both shortcut dialogs,
 and added a unit test. `npm run test:ux` passes 28 tests and `npm run build`
 passes. Not yet verified in the packaged app.
+
+Final preview (2026-11-29): the committed tree, including the legacy-tree video
+centering, was rebuilt AppImage-only. The repack was smoke-tested via FUSE with
+isolated XDG directories (exit 124 = stayed running) and installed atomically to
+both preview paths. SHA256 for both copies:
+`3f12f7e2417d8da8aca35bcbd3dd9b7b6b1f7a85389f9be47849c62bc1194671`.
+The binary embeds `app-BfzWejRj.js`, the final frontend bundle. The GStreamer
+hook in the packaged AppDir contains the stable-registry block. Stable
+`~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed or
+released. User verification of Home → Play timing, fullscreen video centering,
+and Ctrl+Q in the packaged app is still pending.
