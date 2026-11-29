@@ -162,21 +162,23 @@ OAuth completes through a one-shot `http://127.0.0.1` listener on a random port,
 
 ```
 ckourse-linux/
-├── src/                      # React frontend
+├── src/next/                 # React frontend (upstream 1.3 design)
+│   ├── bootstrap.tsx         # Single entry point (theme, accent, router, mount)
+│   ├── App.tsx               # Routes
 │   ├── components/
-│   │   ├── app-shell/        # Layout, sidebar, navigation
-│   │   ├── course-detail/    # Video player, notes, sections
-│   │   ├── dashboard/        # Course cards, stats, empty state
-│   │   ├── ui/               # Shared UI primitives
-│   │   ├── DriveSetupGuide.tsx  # Interactive Google Cloud walkthrough
-│   │   ├── ErrorBoundary.tsx
-│   │   └── UpdateBanner.tsx
-│   ├── pages/                # Route pages (Dashboard, CourseDetail, Notes,
-│   │                         #   Bookmarks, Progress, ImportCourse, Settings)
+│   │   ├── app-shell/        # Layout, sidebar, search, shortcuts
+│   │   ├── course-detail/    # Video player, notes, sections, PDF viewer
+│   │   ├── dashboard/        # Course cards, covers, featured course
+│   │   ├── notes/            # Note cards, thumbnails, revisit card
+│   │   ├── progress/         # Level summary, activity heatmap, topic bars
+│   │   ├── settings/         # Appearance, interface, updates, Drive
+│   │   └── ui/               # Shared UI primitives
+│   ├── pages/                # Dashboard, CourseDetail, Notes, Bookmarks,
+│   │                         #   Progress, ImportCourse, Settings
 │   ├── hooks/                # Custom React hooks
-│   ├── lib/                  # Store, utilities, constants
-│   ├── assets/               # Lottie animations, icons
-│   └── types/                # TypeScript type definitions
+│   ├── lib/                  # Store, theme, accent, color, utilities
+│   ├── types/                # TypeScript type definitions
+│   └── index.css             # Design stylesheet
 ├── src-tauri/                # Rust backend
 │   ├── src/
 │   │   ├── main.rs           # Tauri entry point

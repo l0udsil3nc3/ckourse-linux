@@ -5,7 +5,7 @@ import {
   GearSixIcon as GearSix,
 } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
-import { isQuitShortcut } from "@/lib/shortcuts";
+import { isQuitShortcut } from "@/next/lib/shortcuts";
 import logo from "@/next/assets/icons/logo-icon.png";
 import { spring, navigationItems } from "./constants";
 import { SidebarButton } from "./SidebarButton";

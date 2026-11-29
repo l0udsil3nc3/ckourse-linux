@@ -666,3 +666,26 @@ Ctrl+Q verification after the close-permission fix is still unconfirmed.
 User confirmation (2026-11-29): Ctrl+Q works in the packaged preview after the
 `core:window:allow-close` fix. All reported issues are now either resolved or
 explicitly reverted per user preference; no further changes pending.
+
+Legacy design deprecated (2026-11-29)
+
+The earlier `src/` frontend has been removed; `src/next/` is now the only UI.
+This completes the checklist reviewed with the user. No legacy-only features
+were ported, per user decision.
+
+- `index.html` now loads `src/next/bootstrap.tsx` directly. The design switch in
+  `src/main.tsx` and both design toggles were removed; earlier notes that mention
+  `ckourse.design` / `VITE_DESIGN` are historical only.
+- The pre-paint theme script now mirrors `src/next/lib/theme.ts` (`light`,
+  `dark`, `system`; unset means dark), replacing the legacy JSON/family format.
+- `isQuitShortcut` moved to `src/next/lib/shortcuts.ts`; both the shell import
+  and the UX test were updated.
+- `components.json`, README's project structure, CONTRIBUTING's conventions and
+  the benchmark script were repointed to the v13 tree. The benchmark no longer
+  injects the design preference.
+- Settings label changed from "Follows your Mac" to "Follows your Device"
+  ("with your device's schedule" in the description).
+- No database migration, Tauri config change or build-script change was needed.
+- 29 UX tests and `npm run build` pass; the build now emits one CSS chunk and one
+  main JS chunk instead of two design bundles. Packaged-app verification is
+  pending.

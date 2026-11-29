@@ -35,10 +35,10 @@ See [Building from Source](README.md#building-from-source) for setup instruction
 ## Code conventions
 
 - **Named exports only** — no default exports
-- **Class merging** — use `cn()` from `src/lib/utils.ts`
-- **Imports** — use the `@/` alias for project paths (e.g. `@/components/...`)
+- **Class merging** — use `cn()` from `src/next/lib/utils.ts`
+- **Imports** — use the `@/` alias (e.g. `@/next/components/...`)
 - **Icons** — from `@phosphor-icons/react`
-- **Fonts** — DM Sans (body), Syne (headings), JetBrains Mono (code)
+- **Fonts** — bundled Geist and Geist Mono (via `@fontsource-variable`)
 - **TypeScript** — prefer explicit types at component and function boundaries; avoid `any`
 - **Rust** — run `cargo fmt` and `cargo clippy` before pushing backend changes
 

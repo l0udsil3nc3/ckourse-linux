@@ -7,7 +7,7 @@ import { ACCENT_CHANGE_EVENT, getAccentHue, setAccentHue } from "@/next/lib/acce
 import { AccentColorPicker } from "@/next/components/ui/accent-color-picker";
 
 const OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
-  { value: "system", label: "Automatic", hint: "Follows your Mac" },
+  { value: "system", label: "Automatic", hint: "Follows your Device" },
   { value: "light", label: "Light", hint: "Bright rooms" },
   { value: "dark", label: "Dark", hint: "Evenings, focus" },
 ];
@@ -75,7 +75,7 @@ export function AppearanceSection() {
           Appearance
         </h2>
         <p className="mt-0.5 font-sans text-[13px] text-muted-foreground">
-          Automatic switches between light and dark with your Mac's schedule.
+          Automatic switches between light and dark with your device's schedule.
         </p>
       </header>
 
@@ -150,41 +150,6 @@ export function AppearanceSection() {
         />
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-3">
-        <div>
-          <p className="font-sans text-[13px] font-medium text-foreground">Design</p>
-          <p className="font-sans text-xs text-muted-foreground">
-            You're on the 1.3 design. The earlier Ckourse layout is still available.
-          </p>
-        </div>
-        <div className="flex gap-1 rounded-lg bg-secondary p-1">
-          {[
-            { value: "v13", label: "1.3" },
-            { value: "current", label: "Current" },
-          ].map((option) => {
-            const selected = (localStorage.getItem("ckourse.design") ?? "v13") === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  localStorage.setItem("ckourse.design", option.value);
-                  window.location.reload();
-                }}
-                className={cn(
-                  "rounded-md px-3 py-1.5 font-sans text-xs font-medium transition-colors",
-                  selected
-                    ? "bg-card text-foreground shadow-card"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </section>
   );
 }

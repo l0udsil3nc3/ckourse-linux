@@ -22,7 +22,6 @@ script = r"""
 const send = (event, extra = {}) => window.webkit.messageHandlers.perf.postMessage(JSON.stringify({event, time: performance.now(), ...extra}));
 window.onerror = (message) => send("error", {message});
 window.onunhandledrejection = (e) => send("rejection", {message: String(e.reason)});
-localStorage.setItem("ckourse.design", "v13");
 const sections = Array.from({length: 71}, (_, s) => ({
  id: s+1, title: "Section "+s,
  lessons: Array.from({length: s < 28 ? 6 : 5}, (_, l) => ({
