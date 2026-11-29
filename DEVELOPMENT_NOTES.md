@@ -201,7 +201,7 @@ The main implementation is in `src-tauri/src/db.rs`,
    search) when the landing page is reworked. Inspo: Deskemy's README
    (NFRohan) — one hero library screenshot up top, a collapsible "More
    screenshots" grid (course view, player, fullscreen, shortcuts, search),
-    then a grouped Features list (Library & import, …).
+   then a grouped Features list (Library & import, …).
 
 ## 2026-11-29 — Upstream 1.3 preview checkpoint
 
