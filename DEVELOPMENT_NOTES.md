@@ -454,3 +454,62 @@ startup warning was present, as in prior builds. Installed atomically:
   `8c7c0855f82e4702e40bc0bf872d5119bcea703602ce93452b84ae5085df1194`
 Stable `~/AppImages/ckourse_linux.appimage` was not replaced. Restart
 ckourse-preview to load the update. Nothing pushed or released.
+
+### Root cause of the remaining AppImage-only delay (2026-11-29)
+
+After the rendering fix, the dev app was fast but the installed AppImage still
+showed the approximately three-second blank on Home → Play. The difference is
+the GStreamer plugin registry, not course IPC or React rendering:
+
+- The AppImage runtime mounts the app at a new `/tmp/.mount_*` path on every
+  launch. Two consecutive mounts observed:
+  `/tmp/.mount_ckourshjCKpN` and `/tmp/.mount_ckoursDaOEGO`.
+- The generated GStreamer hook points `GST_PLUGIN_SYSTEM_PATH_1_0` and
+  `GST_PLUGIN_PATH_1_0` at that mount and sets
+  `GST_REGISTRY_REUSE_PLUGIN_SCANNER=no`.
+- GStreamer's registry cache stores absolute plugin paths. A changed mount path
+  invalidates all 271 bundled plugins, so the first media element triggers a
+  full rescan with one scanner process per plugin. The course page's `<video>`
+  is committed with its `src` during the same commit that first paints the
+  course, so that work delays first paint. Dev uses stable paths, keeps a valid
+  registry, and does not pay this cost.
+- Confirmed the installed preview embeds the fixed frontend bundle
+  (`app-GceQyruw.js`) and that the stored production design choice is `v13`, so
+  neither a stale bundle nor the legacy design explains the report.
+- Read-only timing of the real largest course (383 lessons, 71 sections):
+  SQL plus response construction about 2.8 ms; JSON about 130 KB. The blank is
+  therefore not the database or response size.
+
+Measured with the AppImage's own 271-plugin set and a cold/warm registry:
+
+- changed plugin path, cold registry, scanner reuse disabled: **~1.20 s**
+- changed plugin path, cold registry, scanner reuse enabled: **~0.35–0.38 s**
+- same path, warm registry: **~0.01 s**
+- stable symlink, different underlying mount, warm registry: **~0.01 s**
+
+These are local registry/plugin-scan timings. They exclude squashfs reads and
+WebKit media-process startup, so they are not a claim about the exact observed
+wall-clock delay. They do establish the only production-only cost found at
+course entry.
+
+Fix in `build-appimage.sh`:
+
+- Append a guarded block to the generated GStreamer hook that exposes the
+  bundled plugin directories through stable symlinks under
+  `${XDG_CACHE_HOME:-$HOME/.cache}/ckourse/gstreamer`, and point
+  `GST_PLUGIN_SYSTEM_PATH_1_0` / `GST_PLUGIN_PATH_1_0` at them. The registry
+  then stays valid across random mount paths.
+- Set `GST_REGISTRY="$GST_STABLE_DIR/registry.bin"` so this cache is isolated
+  from the system registry, other GStreamer apps, and the older stable
+  AppImage, none of which can invalidate it.
+- Set `GST_REGISTRY_REUSE_PLUGIN_SCANNER=yes` so any remaining rebuild reuses a
+  single scanner process.
+- If the symlinks cannot be created, the original mount paths remain in effect:
+  the app still runs, but the delay returns.
+- The first launch after updating still rebuilds the registry once because the
+  cached plugin paths change. Subsequent launches should reuse it.
+
+Verification so far: the patched hook was sourced against two different AppDir
+copies. A cold registry took 0.38 s; the second copy, at a different mount path
+but the same stable symlinks, took 0.01 s. AppImage packaging and real
+Home → Play timing remain pending.

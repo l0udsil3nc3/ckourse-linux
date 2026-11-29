@@ -62,17 +62,44 @@ product_name = sys.argv[2]
 text = path.read_text()
 
 custom = f'${{APPDIR}}/usr/lib/{product_name}/gstreamer'
-if custom in text:
-    print("Custom plugin path is already present.")
-else:
+if custom not in text:
     old = 'export GST_PLUGIN_PATH_1_0="${APPDIR}/usr/lib/gstreamer-1.0"'
     new = f'export GST_PLUGIN_PATH_1_0="${{APPDIR}}/usr/lib/gstreamer-1.0:{custom}"'
     if text.count(old) != 1:
         raise SystemExit(
             "ERROR: Unexpected GStreamer hook format; refusing to patch it."
         )
-    path.write_text(text.replace(old, new, 1))
+    text = text.replace(old, new, 1)
     print("Added custom stream plugin directory to GST_PLUGIN_PATH_1_0.")
+
+marker = "# --- Ckourse: stable GStreamer registry paths ---"
+if marker in text:
+    print("Stable GStreamer registry paths are already configured.")
+else:
+    # GStreamer's registry cache records absolute plugin paths. An AppImage
+    # mounts at a fresh /tmp/.mount_* path on every launch, so pointing it at
+    # $APPDIR makes it rescan all ~271 bundled plugins on the first video. That
+    # scan happens during the course page's first commit and delays first paint.
+    # Stable symlinks keep the registry valid across launches; a cold rebuild
+    # still reuses one scanner process instead of spawning one per plugin.
+    text = text.rstrip() + "\n\n" + marker + f'''
+# Keep the registry cache valid across launches: GStreamer stores absolute
+# plugin paths, but the AppImage mount path changes on every run.
+GST_STABLE_DIR="${{XDG_CACHE_HOME:-$HOME/.cache}}/ckourse/gstreamer"
+if mkdir -p "$GST_STABLE_DIR" 2>/dev/null \\
+   && ln -sfnT "$APPDIR/usr/lib/gstreamer-1.0" "$GST_STABLE_DIR/plugins" 2>/dev/null \\
+   && ln -sfnT "$APPDIR/usr/lib/{product_name}/gstreamer" "$GST_STABLE_DIR/custom" 2>/dev/null; then
+    # Keep this cache separate from the system registry so other GStreamer
+    # apps, and the older stable AppImage, cannot invalidate it.
+    export GST_REGISTRY="$GST_STABLE_DIR/registry.bin"
+    export GST_REGISTRY_REUSE_PLUGIN_SCANNER="yes"
+    export GST_PLUGIN_SYSTEM_PATH_1_0="$GST_STABLE_DIR/plugins"
+    export GST_PLUGIN_PATH_1_0="$GST_STABLE_DIR/plugins:$GST_STABLE_DIR/custom"
+fi
+'''
+    print("Pinned GStreamer plugin paths to stable symlinks.")
+
+path.write_text(text)
 PY
 
 echo
