@@ -2,7 +2,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { cn } from "@/next/lib/utils";
 import type { NavItem } from "@/next/types";
 import { spring } from "./constants";
-import { sectionMemory } from "@/next/hooks/useSectionMemory";
 
 export function SidebarButton({
   item,
@@ -31,10 +30,11 @@ export function SidebarButton({
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (isActive) return;
-    // Navigate to the last remembered path in this section
-    const target = sectionMemory.get(item.path);
-    navigate(target);
+    // A course can belong to this section without being the section's main
+    // page. Clicking Home/Notes/etc. must leave the player, not ignore the
+    // click or restore a remembered course URL.
+    if (location.pathname === item.path) return;
+    navigate(item.path);
   };
 
   return (

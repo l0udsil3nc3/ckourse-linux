@@ -60,7 +60,7 @@ function driver() {
     }).outputText;
     const exports = {};
     const context = {
-      exports, console, setTimeout, clearTimeout,
+      exports, console, setTimeout, clearTimeout, URLSearchParams,
       requestAnimationFrame: (fn) => { frames.set(++nextFrame, fn); return nextFrame; },
       cancelAnimationFrame: (id) => frames.delete(id),
       window: { addEventListener() {}, removeEventListener() {} },
@@ -69,7 +69,7 @@ function driver() {
         if (id === "react/jsx-runtime") return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
         if (id in mocks) return mocks[id];
         if (id.includes("/components/") || id === "@phosphor-icons/react") return componentMocks;
-        if (id.includes("/constants")) return { routeTitles: {}, EASE_OUT: "", SPRING_SMOOTH: "" };
+        if (id.includes("/constants")) return { routeTitles: {}, EASE_OUT: "", SPRING_SMOOTH: "", spring: () => "" };
         if (id.endsWith("/utils")) return { cn: (...args) => args.filter(Boolean).join(" ") };
         if (id.endsWith("/format")) return { formatDuration: String };
         if (id === "react-router-dom") return {};
@@ -110,6 +110,56 @@ function elements(node, type) {
   if (Array.isArray(node)) return node.flatMap((n) => elements(n, type));
   return [...(node.type === type ? [node] : []), ...elements(node.props?.children, type)];
 }
+
+for (const path of ["/", "/notes", "/bookmarks", "/progress", "/settings"]) {
+  test(`sidebar ${path} opens its main page even when the course belongs to that tab`, () => {
+    const d = driver(), destinations = [];
+    const { SidebarButton } = d.load("src/next/components/app-shell/SidebarButton.tsx", {
+      "react-router-dom": {
+        useLocation: () => ({
+          pathname: "/course/1",
+          search: `?lesson=2&from=${encodeURIComponent(path)}`,
+        }),
+        useNavigate: () => (target) => destinations.push(target),
+      },
+      "@/next/hooks/useSectionMemory": {
+        sectionMemory: { get() { throw new Error("Must not restore a course URL"); } },
+      },
+    });
+    const link = SidebarButton({ item: { path, label: path, icon: "Icon" }, collapsed: false, index: 0 });
+    link.props.onClick({ preventDefault() {} });
+    assert.deepEqual(destinations, [path]);
+  });
+}
+
+test("switching tabs never restores another section's remembered course", () => {
+  const d = driver(), destinations = [];
+  const { SidebarButton } = d.load("src/next/components/app-shell/SidebarButton.tsx", {
+    "react-router-dom": {
+      useLocation: () => ({ pathname: "/course/1", search: "?from=%2F" }),
+      useNavigate: () => (target) => destinations.push(target),
+    },
+    "@/next/hooks/useSectionMemory": {
+      sectionMemory: { get() { throw new Error("Must not restore a course URL"); } },
+    },
+  });
+  const link = SidebarButton({ item: { path: "/notes", label: "Notes", icon: "Icon" }, collapsed: true, index: 0 });
+  link.props.onClick({ preventDefault() {} });
+  assert.deepEqual(destinations, ["/notes"]);
+});
+
+test("clicking the current tab's main page preserves its current filters", () => {
+  const d = driver(), destinations = [];
+  const { SidebarButton } = d.load("src/next/components/app-shell/SidebarButton.tsx", {
+    "react-router-dom": {
+      useLocation: () => ({ pathname: "/", search: "?q=cardiology" }),
+      useNavigate: () => (target) => destinations.push(target),
+    },
+  });
+  const link = SidebarButton({ item: { path: "/", label: "Home", icon: "Icon" }, collapsed: false, index: 0 });
+  link.props.onClick({ preventDefault() {} });
+  assert.deepEqual(destinations, []);
+});
 
 const settings = {
   autoplay_next: true, autoplay_delay_secs: 5, resume_position: true,
