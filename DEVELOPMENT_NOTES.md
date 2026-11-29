@@ -642,3 +642,10 @@ Embedded frontend bundle `app-CirIYaD2.js` confirmed, matching the reverted
 frontend with the delay fix and Ctrl+Q intact. Stable
 `~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
 released.
+
+Ctrl+Q fix (2026-11-29): the shortcut handler was present but the Tauri window
+`close()` command was denied because `core:default` → `core:window:default`
+does not include `allow-close`. Added `core:window:allow-close` to
+`src-tauri/capabilities/default.json`, made both shells log close rejections
+instead of ignoring them, and added a capability regression test. 29 UX tests
+and the build pass. Packaged verification pending.

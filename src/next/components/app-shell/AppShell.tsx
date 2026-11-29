@@ -70,7 +70,9 @@ export function AppShell({ children }: AppShellProps) {
     const onKey = (e: KeyboardEvent) => {
       if (isQuitShortcut(e)) {
         e.preventDefault();
-        void getCurrentWindow().close();
+        void getCurrentWindow().close().catch((err: unknown) => {
+          console.error("Ctrl+Q: failed to close window", err);
+        });
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {

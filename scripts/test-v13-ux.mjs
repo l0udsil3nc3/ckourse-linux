@@ -512,3 +512,8 @@ test("Ctrl+Q quits, but AltGr+Q and plain Q do not", () => {
 });
 
 
+
+test("main window capability permits programmatic close for Ctrl+Q", () => {
+  const caps = JSON.parse(readFileSync(resolve(root, "src-tauri/capabilities/default.json"), "utf8"));
+  assert.ok(caps.permissions.includes("core:window:allow-close"));
+});

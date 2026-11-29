@@ -64,7 +64,9 @@ function AppShellInner({ children }: AppShellProps) {
     const onKey = (e: KeyboardEvent) => {
       if (!isQuitShortcut(e)) return;
       e.preventDefault();
-      void getCurrentWindow().close();
+      void getCurrentWindow().close().catch((err: unknown) => {
+        console.error("Ctrl+Q: failed to close window", err);
+      });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
