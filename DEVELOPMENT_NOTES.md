@@ -729,3 +729,13 @@ excluded. The AppImage bundles `libgstmatroska.so`, so WebKit should decode MKV.
 The user explicitly lifted the byte-identical protection for this one file; the
 other six files from 9662e1c remain byte-identical. The native frame extraction
 path was not changed.
+
+Workflow change (2026-11-30): the user asked that future changes be tested in
+the dev app first and that AppImage builds only happen after explicit approval.
+No more automatic AppImage builds for verification. The preview remains for
+user testing, but builds require a green light.
+
+The preview installer's protected-file check was updated: `MomentFrame.tsx` is
+no longer checked because the user approved lifting that file's byte-identical
+constraint for MKV hover previews. The other six files from 9662e1c remain
+protected.
