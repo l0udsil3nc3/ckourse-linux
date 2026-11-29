@@ -658,3 +658,7 @@ The generated capability contains `core:window:allow-close`; embedded frontend
 bundle `app-901m09wu.js` confirmed. Stable `~/AppImages/ckourse_linux.appimage`
 was not touched. Nothing pushed, merged or released. User verification of Ctrl+Q
 in the packaged app is pending.
+
+User confirmation (2026-11-29): the Home → Play delay is "more-or-less gone" in
+the final preview. The GStreamer stable-registry fix is now verified end to end.
+Ctrl+Q verification after the close-permission fix is still unconfirmed.
