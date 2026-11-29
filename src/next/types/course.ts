@@ -58,6 +58,8 @@ export interface Note {
   content: string;
   createdAt: string;
   updatedAt: string;
+  /** Identity shared by lessons that reference the same video. */
+  videoPath: string;
 }
 
 export interface Subtitle {

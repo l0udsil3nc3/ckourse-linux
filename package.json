@@ -4,6 +4,7 @@
   "version": "2.1.0",
   "type": "module",
   "scripts": {
+    "test:ux": "node --test scripts/test-v13-ux.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",

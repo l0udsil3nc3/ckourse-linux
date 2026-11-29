@@ -260,7 +260,11 @@ function CourseDetailInner({
   const hasResources = courseData.resources.length > 0;
   const [notes, setNotes] = useState<Note[]>([]);
   const lessonNotes = activeLesson
-    ? notes.filter((n) => n.lessonId === activeLesson.id)
+    ? notes
+        .filter((n) => n.videoPath
+          ? n.videoPath === activeLesson.videoPath
+          : n.lessonId === activeLesson.id)
+        .map((n) => ({ ...n, lessonId: activeLesson.id }))
     : [];
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [showEditor, setShowEditor] = useState(false);
@@ -269,6 +273,42 @@ function CourseDetailInner({
   const [videoTime, setVideoTime] = useState(0);
   const videoTimeRef = useRef(0);
   const videoPlayerRef = useRef<VideoPlayerHandle>(null);
+  // Positions belong to lesson IDs, not to whichever lesson a late cleanup
+  // happens to close over. Never save the new lesson's time under the old ID.
+  const positionsRef = useRef(new Map<number, number>());
+  const positionWritesRef = useRef<Promise<void>>(Promise.resolve());
+  const switchingRef = useRef(false);
+  const visibleRef = useRef(isVisible);
+  visibleRef.current = isVisible;
+  const navKeyRef = useRef(navKey);
+  navKeyRef.current = navKey;
+  const liveRef = useRef(true);
+  useEffect(() => {
+    liveRef.current = true;
+    return () => { liveRef.current = false; };
+  }, []);
+  const lastWatchedWritesRef = useRef<Promise<void>>(Promise.resolve());
+  const curriculumRef = useRef<HTMLDivElement>(null);
+  const revealPendingRef = useRef(false);
+
+  const markLastWatched = useCallback((lessonId: number) => {
+    const write = lastWatchedWritesRef.current
+      .catch(() => {})
+      .then(() => setLastWatched(course.id, lessonId));
+    lastWatchedWritesRef.current = write;
+    return write;
+  }, [course.id]);
+
+  const savePosition = useCallback(async (lessonId: number) => {
+    const time = positionsRef.current.get(lessonId);
+    if (time !== undefined && Number.isFinite(time) && time >= 0) {
+      const write = positionWritesRef.current
+        .catch(() => {})
+        .then(() => saveLessonPosition(lessonId, time));
+      positionWritesRef.current = write;
+      await write;
+    }
+  }, []);
 
   // Arriving from a note's timestamp: land on that moment once its lesson is the active one.
   // The player holds the seek until the video is ready, so the resume position can't override it.
@@ -294,16 +334,46 @@ function CourseDetailInner({
   const [showCelebration, setShowCelebration] = useState(false);
   const prevCompletedRef = useRef(course.completedLessons);
 
+  const revealActiveLesson = useCallback(() => {
+    const container = curriculumRef.current;
+    if (!container || !isVisible || !curriculumOpen) return;
+    const row = container.querySelector<HTMLElement>("[data-active-lesson]");
+    if (!row) return;
+    const section = row.closest<HTMLElement>("[data-active-section]");
+    const bounds = container.getBoundingClientRect();
+    const target = section && section.offsetHeight <= container.clientHeight ? section : row;
+    const rect = target.getBoundingClientRect();
+    // Only scroll this pane, never the page/video above it.
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+      container.scrollTop += rect.top < bounds.top
+        ? rect.top - bounds.top
+        : rect.bottom - bounds.bottom;
+    }
+  }, [isVisible, curriculumOpen]);
+
+  useEffect(() => {
+    revealPendingRef.current = true;
+    const frame = requestAnimationFrame(revealActiveLesson);
+    // Only follow the folder's opening transition for this navigation. Later
+    // manual expansion or progress refreshes must not yank the pane back.
+    const timer = setTimeout(() => { revealPendingRef.current = false; }, 400);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [navKey, activeLesson?.id, revealActiveLesson]);
+
   const handleTimeUpdate = useCallback((time: number) => {
+    if (activeLesson) positionsRef.current.set(activeLesson.id, time);
     setVideoTime(time);
     videoTimeRef.current = time;
-  }, []);
+  }, [activeLesson?.id]);
 
   // Save position when leaving the page
   useEffect(() => {
     return () => {
-      if (activeLesson && videoTimeRef.current > 0) {
-        saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
+      if (activeLesson) {
+        savePosition(activeLesson.id).catch((err) =>
           reportError(err, "CourseDetail.saveOnUnmount", {
             lessonId: activeLesson.id,
             position: videoTimeRef.current,
@@ -311,14 +381,14 @@ function CourseDetailInner({
         );
       }
     };
-  }, [activeLesson?.id]);
+  }, [activeLesson?.id, savePosition]);
 
   // Pause video when navigating away (keep-alive hides the page but keeps it mounted)
   useEffect(() => {
     if (!isVisible) {
       videoPlayerRef.current?.pause();
-      if (activeLesson && videoTimeRef.current > 0) {
-        saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
+      if (activeLesson) {
+        savePosition(activeLesson.id).catch((err) =>
           reportError(err, "CourseDetail.saveOnHide", {
             lessonId: activeLesson.id,
             position: videoTimeRef.current,
@@ -326,7 +396,7 @@ function CourseDetailInner({
         );
       }
     }
-  }, [isVisible, activeLesson?.id]);
+  }, [isVisible, activeLesson?.id, savePosition]);
 
   const percentage =
     course.totalLessons > 0
@@ -353,43 +423,76 @@ function CourseDetailInner({
 
   // Re-fetch notes on mount and when course prop changes (e.g. after returning from Notes page)
   useEffect(() => {
-    getCourseNotes(course.id).then(setNotes).catch(() => {});
+    let alive = true;
+    getCourseNotes(course.id)
+      .then((loaded) => { if (alive) setNotes(loaded); })
+      .catch((err) => reportError(err, "CourseDetail.getCourseNotes", { courseId: course.id }));
+    return () => { alive = false; };
   }, [course]);
 
   useEffect(() => {
+    let alive = true;
+    setSubtitles([]);
     if (activeLesson) {
       const lessonId = activeLesson.id;
       getLessonSubtitles(lessonId)
-        .then(setSubtitles)
+        .then((loaded) => { if (alive) setSubtitles(loaded); })
         .catch((err) => {
-          setSubtitles([]);
+          if (!alive) return;
           reportError(err, "CourseDetail.getLessonSubtitles", { lessonId });
         });
-    } else {
-      setSubtitles([]);
     }
+    return () => { alive = false; };
   }, [activeLesson?.id]);
 
-  const handleSelectLesson = useCallback(
-    async (lesson: Lesson) => {
-      // Save position of current lesson before switching
-      if (activeLesson && videoTimeRef.current > 0) {
-        saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
-          reportError(err, "CourseDetail.handleSelectLesson", {
-            lessonId: activeLesson.id,
-            position: videoTimeRef.current,
-          }),
-        );
+  const switchLesson = useCallback(async (
+    lesson: Lesson,
+    play = false,
+    seconds?: number,
+  ) => {
+    // Ignore repeated keys/clicks until the pending switch is settled.
+    if (switchingRef.current) return;
+    switchingRef.current = true;
+    const startedAt = navKeyRef.current;
+    const stillCurrent = () =>
+      liveRef.current && visibleRef.current && navKeyRef.current === startedAt;
+    try {
+      videoPlayerRef.current?.pause();
+      if (activeLesson) await savePosition(activeLesson.id);
+      if (!stillCurrent()) return;
+      await markLastWatched(lesson.id);
+      // A pending database write must not start playback after the course was
+      // hidden/unmounted while the write was in flight.
+      if (!stillCurrent()) return;
+      if (seconds !== undefined) {
+        noteSeekRef.current = { lessonId: lesson.id, seconds };
       }
-
       setActiveLessonId(lesson.id);
       setVideoTime(0);
       videoTimeRef.current = 0;
+      setAutoPlay(play);
+      setPendingTimestampNav(null);
+      try {
+        await onDataChange();
+      } catch (err) {
+        reportError(err, "CourseDetail.refreshAfterSwitch", { lessonId: lesson.id });
+        toast.error("Couldn't refresh course progress", {
+          description: "Your position was saved. Reopen the course to refresh its progress.",
+        });
+      }
+    } catch (err) {
+      reportError(err, "CourseDetail.switchLesson", { lessonId: lesson.id });
+      toast.error("Couldn't switch lessons", {
+        description: "Your current lesson is still open. Try again to save your position and continue.",
+      });
+    } finally {
+      switchingRef.current = false;
+    }
+  }, [activeLesson?.id, savePosition, markLastWatched, onDataChange]);
 
-      await setLastWatched(course.id, lesson.id);
-      await onDataChange();
-    },
-    [course.id, activeLesson?.id, onDataChange],
+  const handleSelectLesson = useCallback(
+    (lesson: Lesson) => switchLesson(lesson),
+    [switchLesson],
   );
 
   const handlePlayStateChange = useCallback(
@@ -400,68 +503,45 @@ function CourseDetailInner({
         // initial-lesson playback never pass through the select handlers, so
         // without this the global resume target drifts behind the video.
         if (activeLesson) {
-          setLastWatched(course.id, activeLesson.id).catch((err) =>
+          markLastWatched(activeLesson.id).catch((err) => {
             reportError(err, "CourseDetail.handlePlayStateChange", {
               lessonId: activeLesson.id,
-            }),
-          );
+            });
+            toast.error("Couldn't update your resume lesson", {
+              description: "Playback can continue, but the recent lesson may not be saved.",
+            });
+          });
         }
       }
-      if (!playing && activeLesson && videoTimeRef.current > 0) {
-        saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
+      if (!playing && activeLesson) {
+        savePosition(activeLesson.id).catch((err) => {
           reportError(err, "CourseDetail.handlePlayStateChange", {
             lessonId: activeLesson.id,
             position: videoTimeRef.current,
-          }),
-        );
+          });
+          toast.error("Couldn't save playback position", {
+            description: "Keep this lesson open and try pausing again.",
+          });
+        });
       }
     },
-    [activeLesson?.id, course.id],
+    [activeLesson?.id, markLastWatched, savePosition],
   );
 
   const handleNextLesson = useCallback(async () => {
     if (!activeLesson) return;
     const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
     if (idx >= 0 && idx < allLessons.length - 1) {
-      const next = allLessons[idx + 1];
-      // Save position of current lesson before switching
-      if (videoTimeRef.current > 0) {
-        saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
-          reportError(err, "CourseDetail.handleNextLesson", {
-            lessonId: activeLesson.id,
-            position: videoTimeRef.current,
-          }),
-        );
-      }
-      setActiveLessonId(next.id);
-      setVideoTime(0);
-      videoTimeRef.current = 0;
-      setAutoPlay(true);
-      await setLastWatched(course.id, next.id);
-      await onDataChange();
+      await switchLesson(allLessons[idx + 1], true);
     }
-  }, [activeLesson, allLessons, course.id, onDataChange]);
+  }, [activeLesson, allLessons, switchLesson]);
 
-  const handlePrevLesson = useCallback(() => {
+  const handlePrevLesson = useCallback(async () => {
     if (!activeLesson) return;
     const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
     if (idx <= 0) return;
-    const prev = allLessons[idx - 1];
-    if (videoTimeRef.current > 0) {
-      saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
-        reportError(err, "CourseDetail.handlePrevLesson", {
-          lessonId: activeLesson.id,
-          position: videoTimeRef.current,
-        }),
-      );
-    }
-    setActiveLessonId(prev.id);
-    setVideoTime(0);
-    videoTimeRef.current = 0;
-    setAutoPlay(true);
-    void setLastWatched(course.id, prev.id);
-    void onDataChange();
-  }, [activeLesson, allLessons, course.id, onDataChange]);
+    await switchLesson(allLessons[idx - 1], true);
+  }, [activeLesson, allLessons, switchLesson]);
 
   // Ctrl/Cmd+N: jump to the Notes tab and open a fresh note, as long as the
   // course page is actually visible (keep-alive leaves it mounted in the back).
@@ -640,31 +720,8 @@ function CourseDetailInner({
     const targetLesson = allLessons.find((l) => l.id === lessonId);
     if (!targetLesson) return;
 
-    // Save current position
-    if (activeLesson && videoTimeRef.current > 0) {
-      saveLessonPosition(activeLesson.id, videoTimeRef.current).catch((err) =>
-        reportError(err, "CourseDetail.confirmTimestampNav", {
-          lessonId: activeLesson.id,
-          position: videoTimeRef.current,
-        }),
-      );
-    }
-
-    setActiveLessonId(lessonId);
-    setVideoTime(0);
-    videoTimeRef.current = 0;
-    setPendingTimestampNav(null);
-
-    await setLastWatched(course.id, lessonId);
-    await onDataChange();
-
-    // Seek after the new video loads
-    requestAnimationFrame(() => {
-      setTimeout(() => {
-        videoPlayerRef.current?.seekTo(seconds);
-      }, 200);
-    });
-  }, [pendingTimestampNav, activeLesson, allLessons, course.id, onDataChange]);
+    await switchLesson(targetLesson, false, seconds);
+  }, [pendingTimestampNav, allLessons, switchLesson]);
 
   const handleOpenResource = (resource: Resource) => {
     if (resource.type === "pdf") {
@@ -935,12 +992,23 @@ function CourseDetailInner({
                 </p>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto px-2 pb-6">
+            <div
+              ref={curriculumRef}
+              className="flex-1 overflow-y-auto px-2 pb-6"
+              onTransitionEnd={(e) => {
+                // The initial layout pass may run while the folder is still
+                // expanding. Reveal again once its rows reach their final size.
+                if (e.propertyName === "grid-template-rows" && revealPendingRef.current) {
+                  revealActiveLesson();
+                }
+              }}
+            >
               {courseData.sections.map((section) => (
                 <SectionAccordion
                   key={section.id}
                   section={section}
                   activeLessonId={activeLesson?.id}
+                  navigationKey={navKey}
                   onSelectLesson={handleSelectLesson}
                   onToggleComplete={handleToggleComplete}
                   onToggleFavorite={handleToggleFavorite}

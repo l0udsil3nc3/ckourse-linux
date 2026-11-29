@@ -14,6 +14,7 @@ import { ProgressRing } from "@/next/components/ui/progress-ring";
 interface SectionAccordionProps {
   section: Section;
   activeLessonId: number | undefined;
+  navigationKey?: string;
   onSelectLesson: (lesson: Lesson) => void;
   onToggleComplete: (lessonId: number) => void;
   onToggleFavorite: (lessonId: number) => void;
@@ -22,6 +23,7 @@ interface SectionAccordionProps {
 export function SectionAccordion({
   section,
   activeLessonId,
+  navigationKey,
   onSelectLesson,
   onToggleComplete,
   onToggleFavorite,
@@ -39,7 +41,7 @@ export function SectionAccordion({
 
   useEffect(() => {
     setOpen(hasActiveLesson);
-  }, [hasActiveLesson]);
+  }, [hasActiveLesson, activeLessonId, navigationKey]);
   const sectionDuration = section.lessons.reduce(
     (sum, l) => sum + l.duration,
     0,
@@ -48,7 +50,7 @@ export function SectionAccordion({
   const sectionPct = section.lessons.length ? (completedCount / section.lessons.length) * 100 : 0;
 
   return (
-    <div className="py-0.5">
+    <div className="py-0.5" data-active-section={hasActiveLesson || undefined}>
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -94,6 +96,7 @@ export function SectionAccordion({
               return (
                 <div
                   key={lesson.id}
+                  data-active-lesson={isActive || undefined}
                   className={cn(
                     "group flex items-center gap-1 rounded-xl pr-2.5 pl-1.5 transition-colors",
                     isActive ? "bg-secondary" : "hover:bg-secondary/60",
