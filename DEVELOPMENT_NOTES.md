@@ -633,3 +633,12 @@ trees' `VideoPlayer.tsx` files were restored to their `b14db81` state, removing
 the fullscreen centering and all paused-frame refresh logic. The video now uses
 its original inline 16:9 block and top-aligned fullscreen behavior. The
 GStreamer delay fix and Ctrl+Q shortcut remain; 28 UX tests and the build pass.
+
+Reverted preview (2026-11-29): built AppImage-only from commit 23d1535,
+smoke-tested via FUSE (exit 124) and installed atomically to both preview paths.
+SHA256 for both copies:
+`2591c33d17d29c949404b426471ddac2f1be0fa96db8f8ccf66c8e64c253b9d0`.
+Embedded frontend bundle `app-CirIYaD2.js` confirmed, matching the reverted
+frontend with the delay fix and Ctrl+Q intact. Stable
+`~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
+released.
