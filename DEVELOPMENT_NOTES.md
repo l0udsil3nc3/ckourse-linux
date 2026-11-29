@@ -662,3 +662,7 @@ in the packaged app is pending.
 User confirmation (2026-11-29): the Home → Play delay is "more-or-less gone" in
 the final preview. The GStreamer stable-registry fix is now verified end to end.
 Ctrl+Q verification after the close-permission fix is still unconfirmed.
+
+User confirmation (2026-11-29): Ctrl+Q works in the packaged preview after the
+`core:window:allow-close` fix. All reported issues are now either resolved or
+explicitly reverted per user preference; no further changes pending.
