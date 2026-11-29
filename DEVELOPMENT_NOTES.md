@@ -432,6 +432,6 @@ User-directed verification change: stop AppImage packaging and test the native
 dev app first. The in-flight AppImage build was terminated during bundling
 (exit 143); installed previews were not replaced. Started
 `VITE_DESIGN=v13 npm run tauri -- dev` in `ckourse24` for manual Home → Play
-testing with the existing library/settings. Launch readiness and the user's
-timing observations are pending. Do not restart AppImage packaging before
+testing with the existing library/settings. Native dev compilation and launch
+succeeded; the user's timing observations are pending. Do not restart AppImage packaging before
 the dev test and user approval.
