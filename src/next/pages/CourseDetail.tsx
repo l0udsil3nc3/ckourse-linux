@@ -27,7 +27,7 @@ import { CourseEditPanel } from "@/next/components/course-detail/CourseEditPanel
 import { CourseCelebration } from "@/next/components/course-detail/CourseCelebration";
 import { PdfViewer } from "@/next/components/course-detail/PdfViewer";
 import { ResourceList } from "@/next/components/course-detail/ResourceList";
-import { EASE_OUT, SPRING_SMOOTH } from "@/next/lib/constants";
+import { SPRING_SMOOTH } from "@/next/lib/constants";
 import { formatDuration } from "@/next/lib/format";
 import type { Note, Course, CourseDetail as CourseDetailData, Lesson, Resource, Subtitle } from "@/next/types";
 import { useSettings } from "@/next/hooks/useSettings";
@@ -251,7 +251,6 @@ function CourseDetailInner({
 
   const activeLesson = allLessons.find((l) => l.id === activeLessonId) ?? allLessons[0];
   const [subtitles, setSubtitles] = useState<Subtitle[]>([]);
-  const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<"resources" | "notes">("notes");
   const [openPdf, setOpenPdf] = useState<Resource | null>(null);
   const lessonResources = activeLesson
@@ -416,10 +415,6 @@ function CourseDetailInner({
       setShowCelebration(true);
     }
   }, [course.completedLessons, course.totalLessons]);
-
-  useEffect(() => {
-    requestAnimationFrame(() => setMounted(true));
-  }, []);
 
   // Re-fetch notes on mount and when course prop changes (e.g. after returning from Notes page)
   useEffect(() => {
@@ -768,11 +763,6 @@ function CourseDetailInner({
       <div className="flex min-h-full flex-col lg:flex-row">
         <div
           className="mx-auto flex w-full min-w-0 max-w-[1200px] flex-1 flex-col px-6 pt-10 pb-20 lg:px-10"
-          style={{
-            opacity: mounted ? 1 : 0,
-            transform: mounted ? "translateY(0)" : "translateY(12px)",
-            transition: `opacity 600ms ${EASE_OUT} 80ms, transform 600ms ${EASE_OUT} 80ms`,
-          }}
         >
           {/* Toolbar: where you came from, what you're watching, and three quiet tools */}
           <div className="mb-4 flex items-center gap-3">
@@ -975,8 +965,7 @@ function CourseDetailInner({
           className="overflow-clip lg:sticky lg:top-0 lg:h-[calc(100vh-1rem)] lg:shrink-0 lg:self-start"
           style={{
             width: curriculumOpen ? 368 : 0,
-            opacity: mounted ? 1 : 0,
-            transition: `width ${SPRING_SMOOTH}, opacity 600ms ${EASE_OUT} 160ms`,
+            transition: `width ${SPRING_SMOOTH}`,
           }}
         >
           <div className="flex h-[70vh] w-[368px] flex-col overflow-hidden border-l border-border bg-sidebar/40 lg:h-full">

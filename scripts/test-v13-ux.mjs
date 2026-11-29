@@ -362,6 +362,41 @@ test("curriculum scrolling affects only its pane and repeats after folder expans
   assert.equal(container.scrollTop, 440);
 });
 
+test("unopened folders defer lesson rows, then retain them across closing", async () => {
+  const d = driver();
+  const { SectionAccordion } = d.load("src/next/components/course-detail/SectionAccordion.tsx", {});
+  const props = {
+    section: { id: 1, title: "Folder", lessons: [lesson(1, "/one"), lesson(2, "/two")] },
+    activeLessonId: 99, onSelectLesson() {}, onToggleComplete() {}, onToggleFavorite() {},
+  };
+  d.mount(() => SectionAccordion(props));
+  assert.equal(elements(d.output, "button").length, 1);
+  elements(d.output, "button")[0].props.onClick();
+  await d.flush();
+  assert.equal(elements(d.output, "button")[0].props["aria-expanded"], true);
+  assert.equal(elements(d.output, "button").length, 7);
+  elements(d.output, "button")[0].props.onClick();
+  await d.flush();
+  assert.equal(elements(d.output, "button")[0].props["aria-expanded"], false);
+  assert.equal(elements(d.output, "button").length, 7);
+});
+
+test("navigating into an unopened folder mounts and reveals its active lesson", async () => {
+  const d = driver();
+  const { SectionAccordion } = d.load("src/next/components/course-detail/SectionAccordion.tsx", {});
+  const props = {
+    section: { id: 1, title: "Folder", lessons: [lesson(1, "/one")] },
+    activeLessonId: 99, onSelectLesson() {}, onToggleComplete() {}, onToggleFavorite() {},
+  };
+  d.mount(() => SectionAccordion(props));
+  assert.equal(elements(d.output, "button").length, 1);
+  props.activeLessonId = 1;
+  d.render();
+  assert.equal(elements(d.output, "div").some((n) => n.props["data-active-lesson"]), true);
+  await d.flush();
+  assert.equal(elements(d.output, "button")[0].props["aria-expanded"], true);
+});
+
 test("selecting another lesson reopens a manually collapsed active folder", async () => {
   const d = driver();
   const { SectionAccordion } = d.load("src/next/components/course-detail/SectionAccordion.tsx", {});

@@ -38,8 +38,12 @@ export function SectionAccordion({
     completedCount === section.lessons.length && section.lessons.length > 0;
   const hasActiveLesson = section.lessons.some((l) => l.id === activeLessonId);
   const [open, setOpen] = useState(hasActiveLesson);
+  // Don't build hundreds of hidden lesson rows on course entry. Once opened,
+  // keep them mounted so closing/reopening retains the existing transitions.
+  const [hasOpened, setHasOpened] = useState(hasActiveLesson);
 
   useEffect(() => {
+    if (hasActiveLesson) setHasOpened(true);
     setOpen(hasActiveLesson);
   }, [hasActiveLesson, activeLessonId, navigationKey]);
   const sectionDuration = section.lessons.reduce(
@@ -52,7 +56,10 @@ export function SectionAccordion({
   return (
     <div className="py-0.5" data-active-section={hasActiveLesson || undefined}>
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setHasOpened(true);
+          setOpen((v) => !v);
+        }}
         aria-expanded={open}
         className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-secondary/70"
       >
@@ -90,7 +97,7 @@ export function SectionAccordion({
       >
         <div className="overflow-hidden">
           <div className="flex flex-col gap-px pt-0.5 pb-2">
-            {section.lessons.map((lesson, index) => {
+            {(hasOpened || hasActiveLesson) && section.lessons.map((lesson, index) => {
               const isActive = lesson.id === activeLessonId;
 
               return (

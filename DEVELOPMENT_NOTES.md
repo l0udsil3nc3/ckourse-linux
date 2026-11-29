@@ -382,3 +382,48 @@ course import reordering/renaming, folder rescans, and resume-target access.
 These should not be described as missing merely because their UI was redesigned.
 Any later parity work must be scoped separately and tested; retain the native
 thumbnail implementation.
+
+### Course-entry rendering optimization (2026-11-29)
+
+Implemented a scoped frontend response to the reported approximately three-second
+blank course page:
+
+- `SectionAccordion.tsx` defers lesson-row creation for sections that have never
+  opened. The active section is rendered immediately. Once a section opens, its
+  rows stay mounted so collapse/reopen animations and interaction state retain
+  continuity. Navigation into a previously unopened section also mounts its rows.
+- `CourseDetail.tsx` no longer initially hides the main content and curriculum
+  with opacity zero while waiting for a requestAnimationFrame/state update and
+  delayed entrance fades. Curriculum width transitions remain.
+- No backend, video player, seeking, settings, or thumbnail implementation changes.
+  This is not a speculative change to the local video protocol.
+
+Measurement:
+
+- Added `scripts/benchmark-v13-course-load.py`, an optional Python GI/WebKitGTK
+  harness. Run after `npm run build` inside `ckourse24`; it also accepts an
+  alternative built `dist` directory. Uses an ephemeral WebKit context,
+  synthetic 383-lesson/71-section data, immediate mocked Tauri IPC, and an
+  intentionally nonexistent video. No real library data or playback is used.
+- Compared the committed baseline (`2e40ea3`, built in an isolated directory)
+  with the modified frontend, three fresh-WebKit runs each:
+  - Baseline: 5,631 DOM elements; click to double-requestAnimationFrame paint
+    opportunity **188–200 ms**, with main content computed opacity **0**.
+  - Updated: about 1,486 DOM elements; **118–128 ms**, with main content
+    computed opacity **1**.
+- An earlier exploratory baseline run was slower (about 856 ms to the same
+  paint opportunity); repeated runs above are the controlled comparison,
+  not a claim of a stable 856 ms baseline.
+- A double-requestAnimationFrame callback is a paint opportunity, not a measured
+  compositor presentation timestamp. These timings exclude real IPC/lock waits,
+  media I/O, decoder startup, and video readiness. They establish reduced initial
+  rendering work and removal of the visibility gate, **not** that the user's
+  full three-second delay is resolved.
+- `npm run build` and **27 mocked UX regression tests** passed, including new
+  unopened-section/retained-row/navigation checks and existing curriculum reveal,
+  switching, sidebar, notes, and settings checks.
+
+Next: build an AppImage-only preview, isolated boot-smoke-test it, then verify
+Home → Play after a real app restart. If a significant blank interval persists,
+measure actual Tauri request completion versus first visible content before
+making further changes. Actual playback readiness remains a separate check.
