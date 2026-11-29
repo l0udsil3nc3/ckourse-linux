@@ -739,3 +739,13 @@ The preview installer's protected-file check was updated: `MomentFrame.tsx` is
 no longer checked because the user approved lifting that file's byte-identical
 constraint for MKV hover previews. The other six files from 9662e1c remain
 protected.
+
+Release v2.3.0 published (2026-11-30)
+
+Version bumped to 2.3.0, tagged and pushed to `origin/main`. AppImage built and
+installed to `~/AppImages/ckourse_linux.appimage` (SHA256
+`391044bb4c70385e532d99c9d401ce7ef70955f4b353a85c04d6a6a302f8004c`), and the
+same asset published at
+https://github.com/l0udsil3nc3/ckourse-linux/releases/tag/v2.3.0.
+The earlier `v2.2.0` tag remains on the pre-MKV commit with no release attached;
+v2.3.0 is the published release.
