@@ -617,3 +617,12 @@ a 1 s safety timeout). No seek is performed, so there is no black cut. A
 so the controls and saved position do not change. The paused helper/test for the
 seek target were removed. 28 UX tests and the build pass. Packaged verification
 is pending.
+
+Final blink-free preview (2026-11-29): rebuilt AppImage-only from commit
+0903525, smoke-tested via FUSE (exit 124) and installed atomically to both
+preview paths. SHA256 for both copies:
+`87e11157783c23d55e19d7e85192e987b63dfec0b8d6fcc94642c56a0cc73a2d`.
+Embedded frontend bundle `app-BKodKOOl.js` confirmed. Stable
+`~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
+released. User verification that the paused fullscreen transition no longer
+blinks is pending.
