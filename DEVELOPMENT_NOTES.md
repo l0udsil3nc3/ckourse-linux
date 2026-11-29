@@ -649,3 +649,12 @@ does not include `allow-close`. Added `core:window:allow-close` to
 `src-tauri/capabilities/default.json`, made both shells log close rejections
 instead of ignoring them, and added a capability regression test. 29 UX tests
 and the build pass. Packaged verification pending.
+
+Ctrl+Q preview (2026-11-29): rebuilt AppImage-only from commit 364e58f,
+smoke-tested via FUSE (exit 124) and installed atomically to both preview paths.
+SHA256 for both copies:
+`d7617f21f302f51744afd8cfacb5e183eae5a1a226b97fc44ed30de9dd9279fb`.
+The generated capability contains `core:window:allow-close`; embedded frontend
+bundle `app-901m09wu.js` confirmed. Stable `~/AppImages/ckourse_linux.appimage`
+was not touched. Nothing pushed, merged or released. User verification of Ctrl+Q
+in the packaged app is pending.
