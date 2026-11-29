@@ -555,3 +555,20 @@ hook in the packaged AppDir contains the stable-registry block. Stable
 `~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed or
 released. User verification of Home → Play timing, fullscreen video centering,
 and Ctrl+Q in the packaged app is still pending.
+
+### Paused fullscreen thumbnail (2026-11-29)
+
+User verification of the final preview: the video is now centered and plays
+correctly, but entering or leaving fullscreen while paused leaves the video
+black until Play is pressed. This is consistent with WebKit dropping the
+composited frame when a paused video is resized; playback resumes decoding and
+the image returns.
+
+Fix in both design trees: on `fullscreenchange`, after a short delay for the
+resize to settle, a paused video with decoded data gets a one-frame `currentTime`
+nudge. A shared `pausedFrameRefreshTarget()` helper picks the nearest safe
+target (backwards near the end), and a `silentSeekRef` keeps the refresh out of
+the normal seek UI (no dim veil or buffering spinner, with a timeout safety net
+if `seeked` never arrives). This is a WebKit behavior hypothesis; packaged-app
+verification is pending. Added a unit test for the helper; 29 UX tests pass and
+the frontend build passes.
