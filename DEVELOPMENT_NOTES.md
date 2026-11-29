@@ -698,3 +698,17 @@ The bundle contains only `index-CzlTTsaO.js` / `index-DTb_8no5.css` (one design)
 down from two design bundles before deprecation. Stable
 `~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
 released. User verification of the packaged app is pending.
+
+Promoted to main release (2026-11-29)
+
+The user declared the current build the main release and asked to stop using the
+preview identity. The deprecation build was repacked with a valid
+`Ckourse Linux` desktop entry, smoke-tested via FUSE (exit 124), and installed
+atomically to `~/AppImages/ckourse_linux.appimage` (SHA256
+`44cd94f270ecb6249f77f2b0000ab4792ea55f60d1ba2fb4120116ad2198d367`).
+The existing `~/.local/share/applications/ckourse_linux.desktop` already points
+at that path, so no launcher change was needed. The embedded bundle is
+`index-CzlTTsaO.js` and the embedded desktop Name is `Ckourse Linux`.
+The preview copies and launcher were left in place but are no longer maintained;
+no preview updates will be made going forward. Nothing pushed, merged or
+released.
