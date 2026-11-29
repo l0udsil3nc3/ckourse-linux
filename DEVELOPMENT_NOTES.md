@@ -346,3 +346,39 @@ Planned next steps, not completed:
   commit references, actual verification and its limits, user-approved plans,
   and unresolved findings. Clearly distinguish proposed work from completed
   work and hypotheses from measured causes.
+
+### Old versus new design: source comparison (2026-11-29)
+
+Compared corresponding settings, dashboard, notes, progress, import, course
+detail, player, and store code. This is a source-level comparison, not an
+exhaustive manual parity certification. No feature port is authorized by this
+inventory alone.
+
+Confirmed old-design options/presentations absent from the new design:
+
+- Theme families (`src/hooks/useTheme.ts`): Legacy, GNOME, Classic, Ocean, and
+  Modern. New appearance settings offer light/dark/system and an accent picker,
+  not the old full-palette families.
+- Notes sorting (`src/pages/Notes.tsx`): explicit updated/created/course sort
+  fields and ascending/descending direction. New Notes groups by recent update
+  or course, without creation-date or reverse-order controls.
+- Dashboard statistics (`src/components/dashboard/DashboardStats.tsx`): watch
+  time, completed-courses fraction, seven-day activity strip, and detailed
+  numeric level/progress card are not reproduced in the new Home stats row.
+  New Home shows course count, lessons done, streak, and level name; learning
+  time, course completion, weekly activity, and level details remain available
+  on the new Progress page rather than being lost from the app entirely.
+- Progress chart presentations: old category course-count donut and separate
+  per-course completion bar chart are replaced by topic progress bars and a
+  course progress list. These are presentation changes, not loss of underlying
+  progress data.
+- Course-loading feedback: old course detail renders a spinner while loading;
+  new course detail renders an empty `aria-busy` container. This is relevant to
+  the reported blank page but does not establish the cause of its duration.
+
+Source comparison also confirms equivalents for the shared playback settings,
+player keyboard handlers, note editing/deletion/search/course filtering,
+course import reordering/renaming, folder rescans, and resume-target access.
+These should not be described as missing merely because their UI was redesigned.
+Any later parity work must be scoped separately and tested; retain the native
+thumbnail implementation.
