@@ -201,4 +201,148 @@ The main implementation is in `src-tauri/src/db.rs`,
    search) when the landing page is reworked. Inspo: Deskemy's README
    (NFRohan) — one hero library screenshot up top, a collapsible "More
    screenshots" grid (course view, player, fullscreen, shortcuts, search),
-   then a grouped Features list (Library & import, …).
+    then a grouped Features list (Library & import, …).
+
+## 2026-11-29 — Upstream 1.3 preview checkpoint
+
+This dated update supersedes conflicting status in the historical sections
+above, including the branch name, sidebar issue, seek-veil default, and bundle
+selection. Earlier entries are retained as a record, not rewritten.
+
+### Current baseline and delivery constraints
+
+- Working branch: `port/upstream-1.3.0`. The released stable version is 2.1.0
+  (`aa95571`, tag `v2.1.0`); the redesign remains a separate local preview.
+- The upstream-1.3 frontend lives in `src/next/` and is the default. The
+  previous design remains in `src/` as a fallback. `src/main.tsx` selects the
+  design before mounting to avoid CSS collisions:
+  `localStorage["ckourse.design"]` accepts `current` or `v13`, with
+  `VITE_DESIGN` taking precedence.
+- No push, merge, or release of this preview work without user approval.
+  Signed automatic updates remain unconfigured; delivery is manual.
+- Preserve the functionality from `9662e1c` (native timestamp thumbnails).
+  Its eight files were verified unchanged through `d4facf2`. This documentation
+  append is now an intentional exception for `DEVELOPMENT_NOTES.md`; the seven
+  implementation files must remain intact unless a subsequent change is
+  explicitly scoped and verified.
+
+### Redesign work already present
+
+- Ported upstream backend attachment/resource fixes and retained fork settings,
+  keyboard shortcuts/modifier guards, exact lesson search navigation, folder
+  rescanning, playback-start last-watched updates, and search-close blur.
+- Restored Folders in search and fixed visible keyboard indices that had been
+  consumed by hidden backend section entries (`caf8e37`).
+- Added app-wide accent selection, fork penguin branding with a neutral
+  **Ckourse Linux** wordmark, and neutral sidebar-style search selection.
+  Removed the visible Command-K hint.
+- Existing checkpoints include seek safeguards (`24e3677`), real recent-video
+  history (`c2289ba`), migration index ordering (`2320e84`), and native note
+  timestamp extraction/cache (`9662e1c`). These are retained, not replaced by
+  the later UX fixes.
+
+### Completed follow-up fixes
+
+- `a21d962` — shared notes, switching, settings, and curriculum:
+  - Match shared-video notes by `videoPath`, retain original note IDs for
+    thumbnail extraction, and map navigation to the active lesson.
+  - Order position/history writes, guard overlapping lesson switches, report
+    failures, and reject stale subtitle responses.
+  - Recover settings after load failure and roll back failed saves with
+    ordered persistence.
+  - Reveal the active lesson within the curriculum pane without scrolling the
+    whole page; reopen its section on navigation.
+  - Added `npm run test:ux` (`scripts/test-v13-ux.mjs`).
+- `608a765` — seek veil defaults **on** in both designs when no preference is
+  saved; an explicitly saved off preference remains respected.
+- `e83cfde` — sidebar tabs navigate to their main paths instead of restoring
+  `sectionMemory` course URLs. A course belonging to Home/Notes/etc. no longer
+  causes that tab's click to be ignored. Clicking an already-open main page
+  preserves its filters.
+- `d4facf2` — root `build-appimage.sh` now invokes
+  `tauri build --bundles appimage`. AppImage is the requested deliverable;
+  DEB/RPM are not built by this command. The preceding all-bundle build was
+  stopped and restarted with this selection.
+- Recent UX fixes did not modify the seeking/player implementation or native
+  thumbnail implementation.
+
+### Verification and installed preview
+
+- Latest UX regression run: **25 passing tests**. These exercise mocked
+  hooks/handlers, not actual WebKit DOM or GStreamer integration.
+- TypeScript (`npx tsc --noEmit`), shell syntax (`bash -n build-appimage.sh`),
+  and `git diff --check` passed for the relevant changes.
+- Rust verification after the UX fixes: **45 passed, 1 ignored**. The ignored
+  `extracts_the_requested_frame_and_reuses_cache` test was then explicitly run
+  with FFmpeg and passed.
+- AppImage-only build completed in `ckourse24`; Tauri reported **1 bundle**.
+  Missing updater private-key signing is expected and no signed updater
+  artifact was generated.
+- Preview repacking changes only desktop metadata to `ckourse-preview`; it
+  does not change the application/database identifier (`com.ckourse.app`).
+  Stable and preview therefore share normal application data and settings.
+- After repacking, an isolated-XDG 12-second boot smoke-test returned 124
+  (the application stayed running until timeout). This does not establish
+  playback correctness or full UI correctness. The recurring bundled-plugin
+  startup warning was present; by itself it does not prove playback failure.
+- Updated preview copies:
+  - `~/AppImages/ckoursepreview.appimage` (existing Gear Lever integration).
+  - `~/Documents/ckourse_linux-2.1.0-design-preview.appimage`.
+  - SHA256 for both:
+    `186a9901d80b604369f3042ab490ef5a6b2d2e28481beac52c0b3f5be4650fe1`.
+- Stable `~/AppImages/ckourse_linux.appimage` was not replaced. Preview updates
+  use temporary sibling files and atomic rename to avoid "Text file busy".
+
+### Open investigation: blank course page after Home → Play
+
+User reports about **3 seconds** of blank main content after clicking Play on
+Home, particularly after app startup. The sidebar remains visible. The supplied
+screenshot shows a whole-page loading/paint delay, not merely a video spinner.
+No performance fix or diagnostic instrumentation has been implemented yet.
+
+Evidence collected:
+
+- Read-only queries against the existing database found 8 courses, 213 sections,
+  and 1,425 lessons; the largest course has 383 lessons across 71 sections.
+- A single pass of course-detail-equivalent section/lesson/resource reads took
+  roughly **0.01–1.02 ms per course**. This excludes Tauri IPC, lock contention,
+  full application scheduling, and frontend rendering; it is not an end-to-end
+  measurement and does not rule out those delays.
+- `CourseDetail.tsx` shows blank content while its initial course/detail
+  requests are pending. Its main content also has a 600 ms entrance transition
+  with an 80 ms delay.
+- `SectionAccordion.tsx` mounts lesson rows even for collapsed sections and
+  specifies per-row stagger delays of `index * 30 ms`. The largest observed
+  section has 40 lessons (1.17 seconds of specified delay before its last row's
+  transition). This is a rendering/visual-delay candidate, not a measured cause
+  of the reported blank screen.
+- `video_protocol.rs` reads an entire local file before responding to a request
+  without a Range header; open-ended ranges can also request large buffers.
+  Whether this path is involved in the reported delay is unconfirmed.
+
+Planned next steps, not completed:
+
+1. Measure click → course IPC completion → first visible page → video metadata/
+   readiness in the actual WebKit application, including cold versus repeat
+   course opens. Check main-thread work and backend lock wait rather than
+   attributing the delay to SQL or media without measurements.
+2. If rendering dominates, avoid mounting collapsed lesson rows and reduce
+   unnecessary entrance delays, preserving active-lesson reveal and controls.
+3. Consider immediate loading feedback instead of an empty pane. A placeholder
+   improves feedback but is not itself a performance fix.
+4. Investigate video request size/latency only if timings implicate playback.
+   Do not change stream handling or seeking speculatively.
+5. Validate any fix against the sidebar, settings, shared-note, switching, and
+   thumbnail regressions; build only AppImage when another preview is requested.
+
+### Other deferred work and documentation practice
+
+- Search reliability work remains deferred: stale response replacement,
+  Tab-focus versus highlighted-Enter mismatch, and the first type-to-search
+  character not issuing a query.
+- Full manual UI/playback verification and a clean-host AppImage check remain
+  useful; mocked tests and boot smoke-tests are not substitutes.
+- Keep this document updated as work proceeds: record implemented changes and
+  commit references, actual verification and its limits, user-approved plans,
+  and unresolved findings. Clearly distinguish proposed work from completed
+  work and hypotheses from measured causes.
