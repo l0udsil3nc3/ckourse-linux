@@ -26,11 +26,11 @@ echo "=== Building Ckourse ==="
 rm -rf -- "$APPDIR"
 
 set +e
-npm run tauri:cli -- build "$@" 2>&1 | tee "$BUILD_LOG"
+npm run tauri:cli -- build --bundles appimage "$@" 2>&1 | tee "$BUILD_LOG"
 BUILD_STATUS=${PIPESTATUS[0]}
 set -e
 
-# Tauri can generate all Linux bundles, then return an error because
+# Tauri can generate the AppImage, then return an error because
 # the updater private signing key is not configured.
 if (( BUILD_STATUS != 0 )); then
     if grep -Fq "A public key has been found, but no private key" "$BUILD_LOG" \
