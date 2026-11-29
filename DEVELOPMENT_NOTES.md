@@ -579,3 +579,14 @@ both copies: `2d4424a799444479fafe0079d7976c5c6f9cd362c0e5c8a7b7e5ae6f5c3ce956`.
 The embedded frontend bundle is `app-CVs_Ufmu.js`. Stable
 `~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
 released. User verification of paused fullscreen transitions is still pending.
+
+Root-cause experiment (2026-11-29): to determine whether our fullscreen styling
+introduced the paused black frame, the frame-nudge workaround was removed and
+the `<video>` element keeps its original `aspect-video w-full` class in both
+modes. Centering is done only by the fullscreen container's flex layout, so no
+video-element class change happens on the transition. Built and installed as a
+separate experimental preview at
+`~/AppImages/ckourse-preview-nonudge.appimage` (SHA256
+`778eae056946845211995a7fec7703531dfd023f90a13b6bb11788ffec8daaf8`) with a
+separate launcher. The main preview with the nudge remains installed. Smoke
+test returned 124. User comparison pending; 28 UX tests and the build pass.
