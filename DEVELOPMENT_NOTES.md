@@ -607,3 +607,13 @@ Embedded frontend bundle `app-Jt7hgRYo.js` confirmed. Stable
 `~/AppImages/ckourse_linux.appimage` was not touched. The separate no-nudge
 experimental preview and launcher were removed after the test. Nothing pushed,
 merged or released. Final paused-fullscreen check by the user is pending.
+
+Blink-free refresh (2026-11-29): the user reports the one-frame seek flashes
+black (WebKit cuts to black on every `currentTime` write), which is not
+acceptable. Replaced it with a decode-only refresh: after a fullscreen change
+while paused, briefly call `play()` and pause again on the `playing` event (with
+a 1 s safety timeout). No seek is performed, so there is no black cut. A
+`refreshingFrameRef` suppresses the transient play/pause and timeupdate handlers
+so the controls and saved position do not change. The paused helper/test for the
+seek target were removed. 28 UX tests and the build pass. Packaged verification
+is pending.

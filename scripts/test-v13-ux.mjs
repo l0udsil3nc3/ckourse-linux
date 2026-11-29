@@ -512,14 +512,3 @@ test("Ctrl+Q quits, but AltGr+Q and plain Q do not", () => {
 });
 
 
-test("paused frame refresh nudges one frame without leaving the video bounds", () => {
-  const { pausedFrameRefreshTarget } = driver().load("src/lib/video-frame.ts", {});
-  const forward = pausedFrameRefreshTarget(10, 100);
-  assert.ok(forward !== null && forward > 10 && forward < 10.1);
-  const atEnd = pausedFrameRefreshTarget(100, 100);
-  assert.ok(atEnd !== null && atEnd < 100 && atEnd > 99.9);
-  const atStart = pausedFrameRefreshTarget(0, 100);
-  assert.ok(atStart !== null && atStart > 0 && atStart < 0.1);
-  assert.equal(pausedFrameRefreshTarget(10, Infinity), null);
-  assert.equal(pausedFrameRefreshTarget(NaN, 100), null);
-});

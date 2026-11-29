@@ -27,7 +27,6 @@ import {
   GoogleDriveLogoIcon as GoogleDriveLogo,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { pausedFrameRefreshTarget } from "@/lib/video-frame";
 import { useSettings } from "@/hooks/useSettings";
 import { formatVideoTime } from "@/lib/format";
 import type { Lesson, Subtitle, VideoPlayerHandle } from "@/types";
@@ -234,16 +233,10 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
 
-  // A paused fullscreen transition drops WebKit's composited frame. A tiny seek
-  // makes the decoder present it again, without the normal seek UI.
-  const silentSeekRef = useRef(false);
-  const silentSeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A paused fullscreen transition drops WebKit's composited frame. Resuming
+  // briefly lets the decoder present it again; a seek would cut to black.
+  const refreshingFrameRef = useRef(false);
   const frameRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const endSilentSeek = useCallback(() => {
-    if (silentSeekTimerRef.current) clearTimeout(silentSeekTimerRef.current);
-    silentSeekTimerRef.current = null;
-    silentSeekRef.current = false;
-  }, []);
 
   // Dim-veil pulse that softens the seek flash. Every `currentTime` write is a
   // flushing seek and the sink cuts to black for ~50-100 ms; raising a brief
@@ -802,7 +795,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   }, []);
 
   // Sync isFullscreen state with DOM fullscreen changes. When paused, WebKit
-  // loses the composited frame across the resize; a one-frame seek re-decodes it.
+  // loses the composited frame across the resize and shows black until decoding
+  // resumes. A brief play/pause restores it without a seek's black cut.
   useEffect(() => {
     const handleChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -810,18 +804,25 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
       frameRefreshTimerRef.current = setTimeout(() => {
         frameRefreshTimerRef.current = null;
         const video = videoRef.current;
-        if (!video || !video.paused || video.readyState < 2) return;
-        const duration = video.duration;
-        if (!Number.isFinite(duration)) return;
-        const target = pausedFrameRefreshTarget(video.currentTime, duration);
-        if (target === null) return;
-        silentSeekRef.current = true;
-        if (silentSeekTimerRef.current) clearTimeout(silentSeekTimerRef.current);
-        silentSeekTimerRef.current = setTimeout(endSilentSeek, 800);
-        try {
-          video.currentTime = target;
-        } catch {
-          endSilentSeek();
+        if (!video || !video.paused || video.ended || video.readyState < 2) return;
+        refreshingFrameRef.current = true;
+        const stop = () => {
+          video.pause();
+          refreshingFrameRef.current = false;
+          if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
+          frameRefreshTimerRef.current = null;
+        };
+        const onPlaying = () => stop();
+        video.addEventListener("playing", onPlaying, { once: true });
+        frameRefreshTimerRef.current = setTimeout(stop, 1000);
+        const started = video.play();
+        if (started && typeof started.catch === "function") {
+          started.catch(() => {
+            video.removeEventListener("playing", onPlaying);
+            refreshingFrameRef.current = false;
+            if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
+            frameRefreshTimerRef.current = null;
+          });
         }
       }, 80);
     };
@@ -829,9 +830,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     return () => {
       document.removeEventListener("fullscreenchange", handleChange);
       if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
-      if (silentSeekTimerRef.current) clearTimeout(silentSeekTimerRef.current);
     };
-  }, [endSilentSeek]);
+  }, []);
 
   const skipForward = useCallback(() => {
     if (!videoRef.current) return;
@@ -881,6 +881,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
   const handleTimeUpdate = useCallback(() => {
     if (!videoRef.current) return;
+    // A transient decode refresh shouldn't move the displayed playhead.
+    if (refreshingFrameRef.current) return;
     // While dragging the seek bar the drag owns the playhead display.
     if (isSeekingRef.current) return;
     const t = videoRef.current.currentTime;
@@ -902,6 +904,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   }, [onDurationChange]);
 
   const handlePlay = useCallback(() => {
+    // Transient decode refresh after a fullscreen change is not a user play.
+    if (refreshingFrameRef.current) return;
     setIsPlaying(true);
     setHasEnded(false);
     onPlayStateChange?.(true);
@@ -911,6 +915,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const handlePause = useCallback(() => {
     // A watchdog pause isn't a user pause: keep the UI in "playing + buffering".
     if (starvedRef.current) return;
+    // The matching transient decode refresh must not flip the controls either.
+    if (refreshingFrameRef.current) return;
     setIsPlaying(false);
     setIsBuffering(false);
     onPlayStateChange?.(false);
@@ -1196,16 +1202,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
           console.warn("[video] stalled", videoSrc);
           setIsBuffering(true);
         }}
-        onSeeking={() => {
-          if (silentSeekRef.current) return;
-          setIsBuffering(true);
-        }}
+        onSeeking={() => setIsBuffering(true)}
         onSeeked={() => {
           updateBuffered();
-          if (silentSeekRef.current) {
-            endSilentSeek();
-            return;
-          }
           // Release the dim-veil pulse once the sink is re-priming.
           releaseVeilSoon();
           // A seek that lands while the watchdog is waiting for data keeps the
