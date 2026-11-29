@@ -12,7 +12,7 @@ const DEFAULTS: AppSettings = {
   default_volume: 100,
   skip_forward_secs: 10,
   skip_backward_secs: 10,
-  seek_veil: false,
+  seek_veil: true,
   show_stats: true,
   type_to_search: false,
 };
@@ -37,7 +37,7 @@ function parse(raw: Record<string, string>): AppSettings {
     default_volume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : 100,
     skip_forward_secs: Number(raw.skip_forward_secs) || 10,
     skip_backward_secs: Number(raw.skip_backward_secs) || 10,
-    seek_veil: raw.seek_veil === "true",
+    seek_veil: raw.seek_veil !== "false",
     show_stats: raw.show_stats !== "false",
     type_to_search: raw.type_to_search === "true",
   };

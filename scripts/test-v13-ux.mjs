@@ -354,7 +354,19 @@ test("settings read failure releases loaded gate and uses defaults", async () =>
   });
   assert.equal(d.output.loaded, true);
   assert.equal(d.output.settings.resume_position, true);
+  assert.equal(d.output.settings.seek_veil, true);
   assert.equal(errors.length, 1);
+});
+
+test("seek veil defaults on but respects an explicit off preference", async () => {
+  const defaults = await settingsHarness({
+    getAllSettings: async () => ({}), setSetting: async () => {},
+  });
+  assert.equal(defaults.d.output.settings.seek_veil, true);
+  const disabled = await settingsHarness({
+    getAllSettings: async () => ({ seek_veil: "false" }), setSetting: async () => {},
+  });
+  assert.equal(disabled.d.output.settings.seek_veil, false);
 });
 
 test("failed latest setting write rolls back to last confirmed value", async () => {
