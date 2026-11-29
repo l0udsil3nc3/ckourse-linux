@@ -497,3 +497,16 @@ test("late settings load cannot overwrite an edit made while the read was pendin
   assert.equal(d.output.loaded, true);
   assert.equal(d.output.settings.show_stats, false);
 });
+
+test("Ctrl+Q quits, but AltGr+Q and plain Q do not", () => {
+  const { isQuitShortcut } = driver().load("src/lib/shortcuts.ts", {});
+  const key = (overrides = {}) => ({
+    key: "q", ctrlKey: true, metaKey: false, altKey: false, ...overrides,
+  });
+  assert.equal(isQuitShortcut(key()), true);
+  assert.equal(isQuitShortcut(key({ key: "Q" })), true);
+  assert.equal(isQuitShortcut(key({ ctrlKey: false, metaKey: true })), true);
+  assert.equal(isQuitShortcut(key({ altKey: true })), false);
+  assert.equal(isQuitShortcut(key({ ctrlKey: false })), false);
+  assert.equal(isQuitShortcut(key({ key: "w" })), false);
+});

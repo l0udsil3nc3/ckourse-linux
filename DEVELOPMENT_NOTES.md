@@ -513,3 +513,34 @@ Verification so far: the patched hook was sourced against two different AppDir
 copies. A cold registry took 0.38 s; the second copy, at a different mount path
 but the same stable symlinks, took 0.01 s. AppImage packaging and real
 Home → Play timing remain pending.
+
+### Preview packaging and video alignment (2026-11-29)
+
+The GStreamer registry fix was packaged. An intermediate preview with SHA256
+`0db8acd060ee248c1c2b2a0d890b124b100b4c25f0de65896d98a2f282a6e1d9` was
+installed to both preview paths; the stable installation was untouched. The
+user still needs to relaunch the preview and confirm the Home → Play delay.
+The first launch after the registry change rebuilds the cache once.
+
+Two smoke-test pitfalls were identified while packaging:
+
+- `--appimage-extract-and-run` fails in this environment with
+  "Exec format error" even for the unmodified build. The installer now launches
+  the AppImage via FUSE with isolated XDG directories under `~/.cache`.
+- Stale `/tmp/appimage_extracted_*` caches can make extraction produce
+  zero-byte files, and the built AppImage has an empty embedded desktop target
+  that `appimagetool` refuses to repack. The installer writes a valid preview
+  desktop entry and clears stale caches before staging.
+
+Video alignment: the sampled lesson files are all 1280x720, and the normal
+player sizes the `<video>` to `aspect-video w-full`, so a non-16:9 source
+cannot explain the report. The likely cause is fullscreen: the player container
+fills the viewport while the video kept its 16:9 height and sat at the top,
+leaving black space below. The player now centers the video with
+`object-contain` while fullscreen and keeps the original 16:9 block inline.
+This is a layout hypothesis until the user checks the fullscreen preview.
+
+Ctrl+Q: added a shared `isQuitShortcut` helper, wired it to both 1.3 and legacy
+shells with `getCurrentWindow().close()`, listed it in both shortcut dialogs,
+and added a unit test. `npm run test:ux` passes 28 tests and `npm run build`
+passes. Not yet verified in the packaged app.

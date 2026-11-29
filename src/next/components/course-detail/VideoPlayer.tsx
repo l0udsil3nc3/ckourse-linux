@@ -1160,7 +1160,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   return (
     <div
       ref={containerRef}
-      className="group/player relative overflow-hidden rounded-2xl border border-border bg-black shadow-card"
+      className={cn(
+        "group/player relative overflow-hidden rounded-2xl border border-border bg-black shadow-card",
+        // Fullscreen fills the viewport, which is rarely exactly 16:9. Center
+        // the video inside it instead of pinning it to the top edge.
+        isFullscreen && "flex items-center justify-center rounded-none border-0",
+      )}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       style={{ cursor: showControls ? "default" : "none" }}
@@ -1168,7 +1173,10 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
       <video
         ref={videoRef}
         key={lesson?.id}
-        className="aspect-video w-full bg-black"
+        className={cn(
+          "bg-black",
+          isFullscreen ? "h-full w-full object-contain" : "aspect-video w-full",
+        )}
         src={videoSrc}
         muted={isMuted}
         onTimeUpdate={handleTimeUpdate}

@@ -22,6 +22,7 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ["D"], action: "Go to dashboard" },
       { keys: ["Ctrl", "N"], action: "Start a new note" },
       { keys: ["⌘", "\\"], action: "Toggle sidebar" },
+      { keys: ["Ctrl", "Q"], action: "Quit app" },
       { keys: ["Esc"], action: "Close dialogs" },
     ],
   },

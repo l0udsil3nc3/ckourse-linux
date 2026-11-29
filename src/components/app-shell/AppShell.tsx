@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   SquareHalfIcon as SquareHalf,
   CornersOutIcon as CornersOut,
@@ -7,6 +8,7 @@ import {
   CaretRightIcon as CaretRight,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { isQuitShortcut } from "@/lib/shortcuts";
 import { reportError } from "@/lib/posthog";
 import { AnimatedThemeToggler } from "@/components/ui/animatedThemeToggle";
 import { ShortcutsDialog } from "@/components/app-shell/ShortcutsDialog";
@@ -55,6 +57,17 @@ function AppShellInner({ children }: AppShellProps) {
     const onFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  // Ctrl+Q quits the window, matching the Linux desktop convention.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isQuitShortcut(e)) return;
+      e.preventDefault();
+      void getCurrentWindow().close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {

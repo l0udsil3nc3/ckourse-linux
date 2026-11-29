@@ -5,6 +5,7 @@ import {
   GearSixIcon as GearSix,
 } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
+import { isQuitShortcut } from "@/lib/shortcuts";
 import logo from "@/next/assets/icons/logo-icon.png";
 import { spring, navigationItems } from "./constants";
 import { SidebarButton } from "./SidebarButton";
@@ -67,6 +68,11 @@ export function AppShell({ children }: AppShellProps) {
   // ⌘\ toggles the sidebar, as in Finder-style Mac apps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isQuitShortcut(e)) {
+        e.preventDefault();
+        void getCurrentWindow().close();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
         e.preventDefault();
         setCollapsed((c) => !c);
