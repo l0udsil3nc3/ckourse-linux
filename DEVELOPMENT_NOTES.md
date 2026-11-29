@@ -626,3 +626,10 @@ Embedded frontend bundle `app-BKodKOOl.js` confirmed. Stable
 `~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
 released. User verification that the paused fullscreen transition no longer
 blinks is pending.
+
+Video work reverted (2026-11-29): the user reports that every frame-refresh
+variant still blinks and asked to undo the top-alignment work. Both design
+trees' `VideoPlayer.tsx` files were restored to their `b14db81` state, removing
+the fullscreen centering and all paused-frame refresh logic. The video now uses
+its original inline 16:9 block and top-aligned fullscreen behavior. The
+GStreamer delay fix and Ctrl+Q shortcut remain; 28 UX tests and the build pass.

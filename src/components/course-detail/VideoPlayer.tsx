@@ -233,11 +233,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
 
-  // A paused fullscreen transition drops WebKit's composited frame. Resuming
-  // briefly lets the decoder present it again; a seek would cut to black.
-  const refreshingFrameRef = useRef(false);
-  const frameRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // Dim-veil pulse that softens the seek flash. Every `currentTime` write is a
   // flushing seek and the sink cuts to black for ~50-100 ms; raising a brief
   // translucent dim in the same tick gives the eye a smooth transition to
@@ -794,43 +789,13 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     }
   }, []);
 
-  // Sync isFullscreen state with DOM fullscreen changes. When paused, WebKit
-  // loses the composited frame across the resize and shows black until decoding
-  // resumes. A brief play/pause restores it without a seek's black cut.
+  // Sync isFullscreen state with DOM fullscreen changes
   useEffect(() => {
     const handleChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
-      if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
-      frameRefreshTimerRef.current = setTimeout(() => {
-        frameRefreshTimerRef.current = null;
-        const video = videoRef.current;
-        if (!video || !video.paused || video.ended || video.readyState < 2) return;
-        refreshingFrameRef.current = true;
-        const stop = () => {
-          video.pause();
-          refreshingFrameRef.current = false;
-          if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
-          frameRefreshTimerRef.current = null;
-        };
-        const onPlaying = () => stop();
-        video.addEventListener("playing", onPlaying, { once: true });
-        frameRefreshTimerRef.current = setTimeout(stop, 1000);
-        const started = video.play();
-        if (started && typeof started.catch === "function") {
-          started.catch(() => {
-            video.removeEventListener("playing", onPlaying);
-            refreshingFrameRef.current = false;
-            if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
-            frameRefreshTimerRef.current = null;
-          });
-        }
-      }, 80);
     };
     document.addEventListener("fullscreenchange", handleChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", handleChange);
-      if (frameRefreshTimerRef.current) clearTimeout(frameRefreshTimerRef.current);
-    };
+    return () => document.removeEventListener("fullscreenchange", handleChange);
   }, []);
 
   const skipForward = useCallback(() => {
@@ -881,8 +846,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
   const handleTimeUpdate = useCallback(() => {
     if (!videoRef.current) return;
-    // A transient decode refresh shouldn't move the displayed playhead.
-    if (refreshingFrameRef.current) return;
     // While dragging the seek bar the drag owns the playhead display.
     if (isSeekingRef.current) return;
     const t = videoRef.current.currentTime;
@@ -904,8 +867,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   }, [onDurationChange]);
 
   const handlePlay = useCallback(() => {
-    // Transient decode refresh after a fullscreen change is not a user play.
-    if (refreshingFrameRef.current) return;
     setIsPlaying(true);
     setHasEnded(false);
     onPlayStateChange?.(true);
@@ -915,8 +876,6 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   const handlePause = useCallback(() => {
     // A watchdog pause isn't a user pause: keep the UI in "playing + buffering".
     if (starvedRef.current) return;
-    // The matching transient decode refresh must not flip the controls either.
-    if (refreshingFrameRef.current) return;
     setIsPlaying(false);
     setIsBuffering(false);
     onPlayStateChange?.(false);
@@ -1161,12 +1120,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   return (
     <div
       ref={containerRef}
-      className={cn(
-        "group/player relative overflow-hidden rounded-xl border border-border bg-black",
-        // Fullscreen fills the viewport; keep the 16:9 video centered instead
-        // of pinning it to the top edge.
-        isFullscreen && "flex items-center justify-center rounded-none border-0",
-      )}
+      className="group/player relative overflow-hidden rounded-xl border border-border bg-black"
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       style={{ cursor: showControls ? "default" : "none" }}
