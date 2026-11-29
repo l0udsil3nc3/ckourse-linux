@@ -598,3 +598,12 @@ also reports the Home → Play delay is improved, confirming the GStreamer
 stable-registry fix. The frame refresh was restored, but the cleaner centering
 was kept: only the container becomes flex-centered in fullscreen; the `<video>`
 keeps `aspect-video w-full` in both modes. 29 UX tests and the build pass.
+
+Final preview after the experiment (2026-11-29): rebuilt AppImage-only from
+commit 2f61b42, smoke-tested via FUSE (exit 124) and installed atomically to
+both preview paths. SHA256 for both copies:
+`1ddd4f17538284046cd62221cc8e3cd17593d98f7f318a8c18192971decc76ac`.
+Embedded frontend bundle `app-Jt7hgRYo.js` confirmed. Stable
+`~/AppImages/ckourse_linux.appimage` was not touched. The separate no-nudge
+experimental preview and launcher were removed after the test. Nothing pushed,
+merged or released. Final paused-fullscreen check by the user is pending.
