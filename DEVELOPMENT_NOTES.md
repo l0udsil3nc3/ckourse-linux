@@ -590,3 +590,11 @@ separate experimental preview at
 `778eae056946845211995a7fec7703531dfd023f90a13b6bb11788ffec8daaf8`) with a
 separate launcher. The main preview with the nudge remains installed. Smoke
 test returned 124. User comparison pending; 28 UX tests and the build pass.
+
+Experiment result (2026-11-29): the user reports the paused black frame still
+occurs with the no-nudge build, confirming it is WebKit behavior on any paused
+video resize rather than a regression from our fullscreen styling. The user
+also reports the Home → Play delay is improved, confirming the GStreamer
+stable-registry fix. The frame refresh was restored, but the cleaner centering
+was kept: only the container becomes flex-centered in fullscreen; the `<video>`
+keeps `aspect-video w-full` in both modes. 29 UX tests and the build pass.
