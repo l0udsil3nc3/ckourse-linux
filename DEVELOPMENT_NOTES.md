@@ -435,3 +435,9 @@ dev app first. The in-flight AppImage build was terminated during bundling
 testing with the existing library/settings. Native dev compilation and launch
 succeeded; the user's timing observations are pending. Do not restart AppImage packaging before
 the dev test and user approval.
+
+Dev-test result: the user reports the Home → Play blank interval is **"much
+shorter"** and has approved building the AppImage. This is qualitative manual
+confirmation, not a measured end-to-end duration. Proceed with AppImage-only
+packaging, isolated boot smoke-test, and replacement of the two preview copies;
+leave stable installation unchanged.
