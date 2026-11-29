@@ -572,3 +572,10 @@ the normal seek UI (no dim veil or buffering spinner, with a timeout safety net
 if `seeked` never arrives). This is a WebKit behavior hypothesis; packaged-app
 verification is pending. Added a unit test for the helper; 29 UX tests pass and
 the frontend build passes.
+
+Preview with the paused-fullscreen fix was rebuilt AppImage-only, smoke-tested
+via FUSE (exit 124) and installed atomically to both preview paths. SHA256 for
+both copies: `2d4424a799444479fafe0079d7976c5c6f9cd362c0e5c8a7b7e5ae6f5c3ce956`.
+The embedded frontend bundle is `app-CVs_Ufmu.js`. Stable
+`~/AppImages/ckourse_linux.appimage` was not touched. Nothing pushed, merged or
+released. User verification of paused fullscreen transitions is still pending.
