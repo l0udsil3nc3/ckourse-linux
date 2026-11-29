@@ -721,3 +721,11 @@ v2.2.0 at the user's request. Highlights: upstream 1.3 is the only frontend,
 legacy design removed, course-entry delay fixed via a stable GStreamer registry,
 Ctrl+Q works, settings label reads "Follows your Device", protected native
 thumbnail files from 9662e1c remain byte-identical.
+
+MKV hover previews (2026-11-30): the user asked to enable note hover previews
+for Matroska videos. `frameSrc()` in `MomentFrame.tsx` no longer excludes
+`.mkv`; `.ts`, `.avi`, `.wmv`, `.flv` and remote Drive/server sources remain
+excluded. The AppImage bundles `libgstmatroska.so`, so WebKit should decode MKV.
+The user explicitly lifted the byte-identical protection for this one file; the
+other six files from 9662e1c remain byte-identical. The native frame extraction
+path was not changed.

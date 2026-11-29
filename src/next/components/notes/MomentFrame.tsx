@@ -35,11 +35,12 @@ function loadFrame(noteId: number, seconds: number): Promise<ArrayBuffer> {
 
 /**
  * Only local files are framed: remote sources would stream from the network for
- * every card, and `.ts` needs remuxing before WebKit can decode it.
+ * every card. Matroska works with the bundled GStreamer demuxer; `.ts` still
+ * needs remuxing before WebKit can decode it.
  */
 function frameSrc(videoPath: string): string | null {
   if (!videoPath || videoPath.startsWith("srv:") || videoPath.startsWith("gdrive:")) return null;
-  if (/\.(ts|mkv|avi|wmv|flv)$/i.test(videoPath)) return null;
+  if (/\.(ts|avi|wmv|flv)$/i.test(videoPath)) return null;
   return convertFileSrc(videoPath, "stream");
 }
 
