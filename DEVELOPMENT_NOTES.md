@@ -749,3 +749,9 @@ same asset published at
 https://github.com/l0udsil3nc3/ckourse-linux/releases/tag/v2.3.0.
 The earlier `v2.2.0` tag remains on the pre-MKV commit with no release attached;
 v2.3.0 is the published release.
+
+Preview hidden from Gear Lever (2026-11-30): at the user's request the preview
+desktop entry was removed and the preview AppImages were moved from `~/AppImages`
+and `~/Documents` to `~/.cache/ckourse/preview/`. They are retained for testing
+but no longer appear in Gear Lever. The preview installer was updated to use
+that hidden location; future previews will not create a launcher.
