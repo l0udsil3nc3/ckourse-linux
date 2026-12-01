@@ -12,7 +12,9 @@ import type {
   ProgressData,
   LibraryStats,
   SearchResult,
+  ContentSearchResult,
 } from "@/next/types";
+import { noteSearchResults, rankSearchResults } from "@/next/lib/search";
 
 // The sidebar and the page under it often ask for the same data in the same tick;
 // calls made while an identical one is in flight share its result.
@@ -202,7 +204,13 @@ export async function deleteCustomCategory(name: string): Promise<void> {
 }
 
 export async function searchContent(query: string): Promise<SearchResult[]> {
-  return invoke<SearchResult[]>("search_content", { query });
+  const q = query.trim();
+  if (!q) return [];
+  const [content, notes] = await Promise.all([
+    invoke<ContentSearchResult[]>("search_content", { query: q }),
+    shared<NoteWithCourse[]>("get_all_notes"),
+  ]);
+  return rankSearchResults([...content, ...noteSearchResults(notes, q)], q);
 }
 
 export interface ResumeTarget {

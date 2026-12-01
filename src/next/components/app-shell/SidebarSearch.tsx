@@ -5,6 +5,7 @@ import {
   BookOpenIcon as BookOpen,
   FolderOpenIcon as FolderOpen,
   PlayCircleIcon as PlayCircle,
+  NotepadIcon as Notepad,
   XIcon as X,
 } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
@@ -13,6 +14,7 @@ import { useSettings } from "@/next/hooks/useSettings";
 import type { SearchResult } from "@/next/types";
 import { spring } from "./constants";
 import { courseColor } from "@/next/lib/color";
+import { formatTimestamp } from "@/next/lib/format";
 
 const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
 
@@ -25,8 +27,11 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchVersion = useRef(0);
   const itemRefs = useRef(new Map<number, HTMLButtonElement>());
   const navigate = useNavigate();
   const location = useLocation();
@@ -34,20 +39,57 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
 
   const openModal = useCallback(() => setOpen(true), []);
 
+  // Invalidate immediately, including while the next query is still debouncing.
+  const cancelSearch = useCallback(() => {
+    searchVersion.current += 1;
+    if (debounceRef.current !== null) clearTimeout(debounceRef.current);
+    debounceRef.current = null;
+  }, []);
+
+  const updateQuery = useCallback((q: string) => {
+    cancelSearch();
+    setQuery(q);
+    setResults([]);
+    setActiveIndex(-1);
+    setSearchError(false);
+    setSearching(!!q.trim());
+    if (!q.trim()) return;
+
+    const version = searchVersion.current;
+    debounceRef.current = setTimeout(async () => {
+      debounceRef.current = null;
+      try {
+        const res = await searchContent(q);
+        if (version !== searchVersion.current) return;
+        setResults(res);
+        const visible = res.filter(
+          (r) => r.kind === "course" || r.kind === "section" || r.kind === "lesson" || r.kind === "note",
+        );
+        setActiveIndex(visible.length > 0 ? 0 : -1);
+      } catch {
+        if (version !== searchVersion.current) return;
+        setSearchError(true);
+      } finally {
+        if (version === searchVersion.current) setSearching(false);
+      }
+    }, 200);
+  }, [cancelSearch]);
+
+  useEffect(() => cancelSearch, [cancelSearch]);
+
   const closeModal = useCallback(() => {
     // The modal stays mounted but hidden, so without this the input keeps
     // focus and the player's key handler ignores arrows/Space as "typing".
     inputRef.current?.blur();
     setOpen(false);
-    setQuery("");
-    setResults([]);
-    setActiveIndex(-1);
-  }, []);
+    updateQuery("");
+  }, [updateQuery]);
 
   // Focus input when modal opens
   useEffect(() => {
     if (open) {
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const timer = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(timer);
     }
   }, [open]);
 
@@ -99,7 +141,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
         !typing
       ) {
         e.preventDefault();
-        setQuery(e.key);
+        updateQuery(e.key);
         openModal();
         return;
       }
@@ -120,7 +162,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, location.pathname, openModal, closeModal, navigate, settings.type_to_search]);
+  }, [open, location.pathname, openModal, closeModal, navigate, settings.type_to_search, updateQuery]);
 
   const setItemRef = useCallback(
     (index: number) => (el: HTMLButtonElement | null) => {
@@ -130,28 +172,8 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     [],
   );
 
-  const runSearch = useCallback((q: string) => {
-    if (!q.trim()) {
-      setResults([]);
-      setActiveIndex(-1);
-      return;
-    }
-    searchContent(q).then((res) => {
-      setResults(res);
-      // Index against the rows actually rendered (course, folder, lesson) so
-      // arrow keys move one visible row at a time.
-      const visible = res.filter(
-        (r) => r.kind === "course" || r.kind === "section" || r.kind === "lesson",
-      );
-      setActiveIndex(visible.length > 0 ? 0 : -1);
-    });
-  }, []);
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const q = e.target.value;
-    setQuery(q);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runSearch(q), 200);
+    updateQuery(e.target.value);
   };
 
   const navigateToResult = useCallback(
@@ -159,7 +181,15 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
       // CourseDetail reads the lesson from ?lesson= (same as favorites and
       // notes); router state is ignored, so navigating with it opens the
       // default lesson instead of the one the user clicked.
-      if (
+      if (result.kind === "note") {
+        const params = new URLSearchParams({
+          lesson: String(result.lessonId),
+          note: String(result.noteId),
+          from: location.pathname + location.search,
+        });
+        if (result.timestamp != null) params.set("t", String(result.timestamp));
+        navigate(`/course/${result.courseId}?${params}`);
+      } else if (
         (result.kind === "lesson" || result.kind === "section") &&
         result.lessonId != null
       ) {
@@ -173,35 +203,44 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     [navigate, location, closeModal],
   );
 
-  // Backend order is courses, folders, lessons — keep it for keyboard indices.
+  // Group by type, preserving relevance order within each group. Keyboard
+  // indices follow this same flattened order rather than the backend ranking.
   const visibleResults = useMemo(
-    () => results.filter((r) => r.kind === "course" || r.kind === "section" || r.kind === "lesson"),
+    () => (["course", "section", "lesson", "note"] as const)
+      .flatMap((kind) => results.filter((r) => r.kind === kind)),
     [results],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Backspace" && e.target === inputRef.current && query === "" && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeModal();
+      return;
+    }
     // Keep these keys inside the dialog: the player's window-level handler
     // would otherwise treat arrows as seeks when focus is on a result row.
-    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === "Escape") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " " || e.key === "Escape") {
       e.stopPropagation();
     }
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, visibleResults.length - 1));
-    } else if (e.key === "ArrowUp") {
+      const next = e.key === "ArrowDown"
+        ? Math.min(activeIndex + 1, visibleResults.length - 1)
+        : Math.max(activeIndex - 1, -1);
+      setActiveIndex(next);
+      // Keep native button activation and the visual selection in agreement.
+      if (next >= 0) itemRefs.current.get(next)?.focus();
+      else inputRef.current?.focus();
+    } else if (e.key === "Enter" && e.target === inputRef.current && visibleResults.length > 0) {
       e.preventDefault();
-      setActiveIndex((i) => Math.max(i - 1, -1));
-    } else if (e.key === "Enter" && visibleResults.length > 0) {
-      e.preventDefault();
-      navigateToResult(visibleResults[Math.max(activeIndex, 0)]);
+      const result = visibleResults[Math.max(activeIndex, 0)];
+      if (result) navigateToResult(result);
     } else if (e.key === "Escape") {
       closeModal();
     }
   };
 
-  const courseResults = visibleResults.filter((r) => r.kind === "course");
-  const sectionResults = visibleResults.filter((r) => r.kind === "section");
-  const lessonResults = visibleResults.filter((r) => r.kind === "lesson");
   const hasResults = visibleResults.length > 0;
 
   return (
@@ -209,7 +248,7 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
       {/* Sidebar trigger button */}
       <button
         onClick={openModal}
-        aria-label="Search courses and lessons"
+        aria-label="Search courses, lessons, and notes"
         aria-keyshortcuts="/ Meta+K"
         className={cn(
           "flex h-8 w-full items-center rounded-lg text-muted-foreground transition-colors hover:text-sidebar-foreground",
@@ -268,19 +307,16 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
               <input
                 ref={inputRef}
                 type="text"
-                aria-label="Search courses and lessons"
+                aria-label="Search courses, lessons, and notes"
                 value={query}
                 onChange={handleChange}
-                placeholder="Search courses and lessons…"
+                placeholder="Search courses, lessons, and notes…"
                 className="flex-1 bg-transparent font-sans text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
               {query ? (
                 <button
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    setQuery("");
-                    setResults([]);
-                    setActiveIndex(-1);
+                  onClick={() => {
+                    updateQuery("");
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search"
@@ -300,155 +336,68 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
               <>
                 <div className="h-px bg-border" />
                 <div className="max-h-80 overflow-y-auto py-2">
-                  {courseResults.length > 0 && (
-                    <div>
-                      <div className="px-4 pb-1 pt-2">
-                        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                          Courses
-                        </span>
-                      </div>
-                      {courseResults.map((r) => {
-                        const globalIdx = visibleResults.indexOf(r);
-                        return (
-                          <button
-                            ref={setItemRef(globalIdx)}
-                            key={`course-${r.courseId}`}
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              navigateToResult(r);
-                            }}
-                            className={cn(
-                              "flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors",
-                              activeIndex === globalIdx
-                                ? "bg-sidebar-accent font-medium text-sidebar-foreground"
-                                : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                            )}
-                          >
-                            <span
-                              className="flex size-7 shrink-0 items-center justify-center rounded-lg"
-                              style={{ backgroundColor: `${courseColor(r.accentColor)}22` }}
-                            >
-                              <BookOpen
-                                className="size-4"
-                                style={{ color: courseColor(r.accentColor) }}
-                                weight="bold"
-                              />
-                            </span>
-                            <span className="truncate font-sans text-sm">{r.courseTitle}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {sectionResults.length > 0 && (
-                    <div className={cn(courseResults.length > 0 && "mt-1")}>
-                      {courseResults.length > 0 && (
-                        <div className="mx-4 my-1 h-px bg-border" />
-                      )}
-                      <div className="px-4 pb-1 pt-2">
-                        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                          Folders
-                        </span>
-                      </div>
-                      {sectionResults.map((r) => {
-                        const globalIdx = visibleResults.indexOf(r);
-                        return (
-                          <button
-                            ref={setItemRef(globalIdx)}
-                            key={`section-${r.courseId}-${r.lessonId}`}
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              navigateToResult(r);
-                            }}
-                            className={cn(
-                              "flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors",
-                              activeIndex === globalIdx
-                                ? "bg-sidebar-accent font-medium text-sidebar-foreground"
-                                : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                            )}
-                          >
-                            <span
-                              className="flex size-7 shrink-0 items-center justify-center rounded-lg"
-                              style={{ backgroundColor: `${courseColor(r.accentColor)}22` }}
-                            >
-                              <FolderOpen
-                                className="size-4"
-                                style={{ color: courseColor(r.accentColor) }}
-                                weight="bold"
-                              />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate font-sans text-sm">{r.lessonTitle}</div>
-                              <div className="truncate font-sans text-xs text-muted-foreground">
-                                {r.courseTitle}
-                              </div>
+                  {visibleResults.map((r, globalIdx) => {
+                    const Icon = { course: BookOpen, section: FolderOpen, lesson: PlayCircle, note: Notepad }[r.kind];
+                    const label = { course: "Course", section: "Folder", lesson: "Lesson", note: "Note" }[r.kind];
+                    const title = r.kind === "note" ? r.excerpt
+                      : r.kind === "course" ? r.courseTitle : r.lessonTitle ?? "";
+                    return (
+                      <div key={r.kind === "note" ? `note-${r.noteId}` : `${r.kind}-${r.courseId}-${r.lessonId}`}>
+                        {(globalIdx === 0 || visibleResults[globalIdx - 1].kind !== r.kind) && (
+                          <>
+                            {globalIdx > 0 && <div className="mx-4 my-1 h-px bg-border" />}
+                            <div className="px-4 pb-1 pt-2 font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                              {{ course: "Courses", section: "Folders", lesson: "Lessons", note: "Notes" }[r.kind]}
                             </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {lessonResults.length > 0 && (
-                    <div className={cn((courseResults.length > 0 || sectionResults.length > 0) && "mt-1")}>
-                      {(courseResults.length > 0 || sectionResults.length > 0) && (
-                        <div className="mx-4 my-1 h-px bg-border" />
-                      )}
-                      <div className="px-4 pb-1 pt-2">
-                        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                          Lessons
+                          </>
+                        )}
+                      <button
+                        ref={setItemRef(globalIdx)}
+                        key={r.kind === "note" ? `note-${r.noteId}` : `${r.kind}-${r.courseId}-${r.lessonId}`}
+                        onFocus={() => setActiveIndex(globalIdx)}
+                        onClick={() => navigateToResult(r)}
+                        className={cn(
+                          "flex w-full items-start gap-3 rounded-lg px-4 py-2.5 text-left transition-colors focus-visible:outline-none",
+                          activeIndex === globalIdx
+                            ? "bg-sidebar-accent font-medium text-sidebar-foreground"
+                            : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                        )}
+                      >
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg"
+                          style={{ backgroundColor: `${courseColor(r.accentColor)}22` }}>
+                          <Icon className="size-4" style={{ color: courseColor(r.accentColor) }} weight="bold" />
                         </span>
+                        <div className="min-w-0 flex-1">
+                          <div className={cn("font-sans text-sm", r.kind === "note" ? "line-clamp-2 break-words" : "truncate")}>
+                            {title}
+                          </div>
+                          <div className="mt-1 truncate font-sans text-xs text-muted-foreground">
+                            {label}{r.kind !== "course" && <> · {r.courseTitle}</>}
+                            {r.kind === "note" && <> › {r.lessonTitle}</>}
+                          </div>
+                        </div>
+                        {r.kind === "note" && r.timestamp != null && (
+                          <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                            {formatTimestamp(r.timestamp)}
+                          </span>
+                        )}
+                      </button>
                       </div>
-                      {lessonResults.map((r) => {
-                        const globalIdx = visibleResults.indexOf(r);
-                        return (
-                          <button
-                            ref={setItemRef(globalIdx)}
-                            key={`lesson-${r.lessonId}`}
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              navigateToResult(r);
-                            }}
-                            className={cn(
-                              "flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors",
-                              activeIndex === globalIdx
-                                ? "bg-sidebar-accent font-medium text-sidebar-foreground"
-                                : "text-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                            )}
-                          >
-                            <span
-                              className="flex size-7 shrink-0 items-center justify-center rounded-lg"
-                              style={{ backgroundColor: `${courseColor(r.accentColor)}22` }}
-                            >
-                              <PlayCircle
-                                className="size-4"
-                                style={{ color: courseColor(r.accentColor) }}
-                                weight="bold"
-                              />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate font-sans text-sm">{r.lessonTitle}</div>
-                              <div className="truncate font-sans text-xs text-muted-foreground">
-                                {r.courseTitle}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
               </>
             )}
 
-            {/* Empty state */}
+            {/* Search status */}
             {query.trim() && !hasResults && (
               <>
                 <div className="h-px bg-border" />
                 <div className="px-4 py-8 text-center">
-                  <p className="font-sans text-sm text-muted-foreground">
-                    No results for <span className="text-foreground">"{query}"</span>
+                  <p role="status" className="font-sans text-sm text-muted-foreground">
+                    {searching ? "Searching…" : searchError
+                      ? "Search failed. Try typing again."
+                      : <>No results for <span className="text-foreground">"{query}"</span></>}
                   </p>
                 </div>
               </>

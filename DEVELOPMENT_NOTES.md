@@ -755,3 +755,235 @@ desktop entry was removed and the preview AppImages were moved from `~/AppImages
 and `~/Documents` to `~/.cache/ckourse/preview/`. They are retained for testing
 but no longer appear in Gear Lever. The preview installer was updated to use
 that hidden location; future previews will not create a launcher.
+
+Search polish (2026-11-30)
+
+- `SidebarSearch.tsx` now invalidates older requests immediately on every query
+  edit, clear, close, and unmount, including the debounce interval. Pending
+  timers are cancelled, and late successes/failures cannot replace current state.
+- Type-to-search uses the same query path as input changes, so its opening
+  character starts a search. Loading and failure messages are distinguished from
+  an empty result.
+- Result buttons use native click activation (mouse, Enter, and Space). Focus
+  updates the highlighted row, arrow navigation moves focus with selection, and
+  Enter in the input opens the highlighted result. Clear is keyboard-activatable.
+  Space stays inside search rather than reaching player shortcuts.
+- Verified: all 37 hook/handler regression tests pass (eight new search cases),
+  and `tsc --noEmit` passes. These tests do not exercise a real DOM or WebKit.
+- Native dev launch requested in `ckourse24`, with `CARGO_PROFILE_DEV_DEBUG=0`
+  and `CARGO_PROFILE_DEV_INCREMENTAL=false` for this run to reduce rebuilt debug
+  artifacts after the earlier cleanup. Native interaction verification is pending.
+  Check: first-character search, rapid edits/clear/reopen, Tab then Enter/Space,
+  arrow navigation, and Escape back to player shortcuts.
+- No AppImage build, installation, or release was performed.
+
+Empty-search shortcut (2026-11-30): Backspace in an empty search input now
+closes search and prevents the key from reaching other shortcuts. Backspace
+with text still deletes normally; IME composition is excluded. Native dev
+interaction verification is pending. All 38 regression tests, TypeScript, and
+`git diff --check` pass.
+
+Search focus styling (2026-11-30): at the user's request, search result buttons
+suppress the global yellow focus outline. Their existing focused-row background
+highlight remains the keyboard selection indicator.
+
+Global note search (2026-11-30)
+
+- Global search now appends a Notes group (up to ten most recently edited
+  matching notes) after courses, folders, and lessons. Excerpts are centred on
+  the literal, case-insensitive phrase match and highlighted using React text,
+  not injected HTML. Rich formatting, entities, and block boundaries are handled.
+- `store.searchContent()` combines the existing title-search command and
+  `get_all_notes`. Notes are freshly loaded per search (only simultaneous loads
+  are shared); edits/deletes need no persistent search-cache invalidation.
+  This initial implementation scans note text in the frontend. Very large note
+  libraries may warrant backend full-text indexing later.
+- Note links include `lesson`, `note`, optional `t`, and the originating route.
+  The course opens its Notes panel and highlights the target. Untimed notes
+  scroll into view; timestamped notes keep the video in view and seek to the
+  first saved timestamp, including zero. Video-path resolution handles changed
+  lesson IDs after rescans; missing lessons report an error instead of seeking
+  an unrelated video.
+- Verified: all 46 regression tests, TypeScript, and `git diff --check` pass.
+  Four additional Chromium DOM checks pass for rich-text phrase matching,
+  entity decoding, exclusion of HTML attributes, and block-boundary matching.
+  The actual search component rendered with sample data displayed both timed
+  and untimed notes, highlighted excerpts, and timestamp labels; native Enter
+  on the focused timed result navigated with `t=754` and the correct note ID.
+  Computed outline style on a focused result is `none`.
+- The native dev app is running and receives frontend changes through Vite.
+  User verification of real-library note search, seek, and note reveal in WebKit
+  remains pending. Chromium sample-data checks are not native playback tests.
+  The six protected files from 9662e1c are unchanged. No AppImage was built or
+  installed, and nothing was committed, pushed, or released.
+
+User verification (2026-11-30): the user confirms global note search works as
+expected in the native dev app. No AppImage build or installation was requested.
+
+Word matching and relevance (2026-11-30)
+
+- Global search requires every whitespace-separated query word, case
+  insensitively, anywhere in a title or note body and in any order. This remains
+  literal substring matching, not typo tolerance, stemming, or fuzzy search.
+- Titles rank by exact match, starts-with phrase, contains phrase, then
+  separated/reordered words. Title results precede note-body results. Equal
+  relevance keeps the prior recency/group order. Per-type limits (5 courses,
+  5 folders, 10 lessons, 10 notes) are retained, but title limits apply only
+  after ranking so recent partial matches cannot exclude an older exact match.
+- The results display is now one "Best matches" list with type labels; grouping
+  by type would otherwise undo cross-type relevance ordering. Keyboard selection
+  follows that same visible order. Matching words are highlighted individually
+  in titles and excerpts; literal regex punctuation is escaped.
+- The command implementation in `src-tauri/src/commands/courses.rs` collects
+  title candidates using bound SQLite `instr` predicates for each word, treating
+  `%` and `_` literally. The six protected files remain unchanged. Consequently
+  the old `db::search_content` is unused and Rust emits a dead-code warning;
+  it is intentionally retained to honour the database-file constraint.
+- Verified: 51 frontend hook/handler tests, TypeScript, `git diff --check`, and
+  both Rust `commands::courses::search_tests` pass. Tests cover reordered words,
+  all-word requirements, punctuation, ranking across types, ranking before caps,
+  stable ties, highlighting, visible ordering, and Enter navigation.
+- Native dev launch requested with debug symbols/incremental compilation
+  disabled for this run. User verification of the new matching/ranking remains
+  pending; prior confirmation applies to the earlier global note search.
+  No AppImage build, installation, commit, push, or release was performed.
+
+Search word highlighting removed (2026-11-30): at the user's request, global
+search titles and note excerpts now render as plain text without highlighted
+words. Multiword matching, relevance ordering, and selected-row backgrounds are
+unchanged.
+
+Grouped search restored (2026-11-30): the user prefers separate Courses,
+Folders, Lessons, and Notes groups instead of mixed results. Restored those
+headings and dividers, retaining relevance ranking within each group and
+multiword matching. Keyboard indices follow the grouped visual order.
+
+Startup and shortcut work (2026-11-30)
+
+- lottie-react moved behind `LazyLottie` → `LottiePlayer` dynamic import;
+  `LoadingAnimation` and `EmptyLibrary` use it. `PdfViewer` is now lazy in
+  `CourseDetail`. Main bundle measured before/after: 1,615.04 kB → 1,098.62 kB
+  (gzip 426.65 → 314.59 kB). New lazy chunks: `LottiePlayer` 316.05 kB,
+  `PdfViewer` 14.39 kB. pdf.js and its 1.28 MB worker were already lazy.
+- `ShortcutsDialog` updated to actual bindings: Ctrl/⌘ K, Ctrl/⌘ N, Ctrl/⌘ \,
+  Tab focus in search, Backspace closes empty search, J/L + arrows seek,
+  Shift+,/. speed, Esc leaves fullscreen, plus a "shortcuts pause while typing"
+  hint.
+- Verified: TypeScript and `git diff --check` pass; 55 regression tests pass
+  after teaching the test hook driver `lazy`/`Suspense` and mocking the new
+  `courseDelete` module.
+
+Course removal with undo (2026-11-30)
+
+- New frontend-only `src/next/lib/courseDelete.ts` captures a snapshot before
+  deletion (course, detail, owned notes, subtitles), then removes through the
+  existing `delete_course` command and shows a 10-second sonner toast with an
+  Undo action. If capture fails, nothing is deleted.
+- Undo rebuilds the course via `import_course` from a reconstructed
+  `ParsedCourse`, then restores completion, positions, favourites, bookmark,
+  last-watched, and notes by matching stable video paths to the new lesson IDs.
+  Notes from other courses that share a video are not duplicated. Note IDs and
+  note timestamps are not preserved (existing commands cannot set them), and
+  undo can fail if source files moved; errors are reported and the user is
+  told to re-import the folder.
+- `CourseEditPanel` warning now says undo is briefly available, and its final
+  button reads "Remove course" instead of "Remove for good". Settings' erase
+  everything dialog still uses the typed "delete all" confirmation because a
+  library-wide undo is not available. Protected files remain byte-identical.
+- Verified: 55 frontend tests pass, including four new course-deletion tests
+  covering snapshot filtering, full restore state, Undo navigation, and failed
+  capture blocking deletion. A dev session was already running on port 1420
+  when the new launch was attempted, so the failed second launch made no change;
+  the running app receives HMR updates. Native verification of the delete/undo
+  toast is pending. No AppImage build, install, commit, or release was performed.
+
+User verification (2026-11-30): the user reports course removal with Undo works
+as expected in the native dev app.
+
+Nested curriculum tree (2026-11-30)
+- The user asked for deeper, collapsible folder nesting in the course-content
+  pane, not the app sidebar. The parser already stores the full folder path in
+  section titles joined by " — " (`collect_sections_recursive` in parser.rs),
+  so no database or protected Rust file changed.
+- New `src/next/lib/curriculumTree.ts` derives a tree from those titles, handles
+  folders that hold videos directly as well as nested subfolders, and rolls up
+  lesson counts, completion and duration to each branch. `CurriculumTree.tsx`
+  renders branches at every depth with progress rings, counts, indentation,
+  Expand all / Collapse all, and Left/Right key folding. Only the path to the
+  active lesson starts open; manual folds reset when the lesson or navigation
+  key changes so a new selection reveals its folder. Leaves reuse
+  `SectionAccordion`, now accepting `displayTitle` and `depth` so they show only
+  the last path segment while existing accordion behavior/tests stay intact.
+- Verified: 57 frontend tests (two new tree cases), TypeScript, `git diff
+  --check`, and production build pass. Main bundle 1,105.18 kB / 316.45 kB gzip
+  after the lazy-loading and tree work. Dev app relaunched for native
+  verification; user confirmation of nested folders is pending.
+- No AppImage build, installation, commit, push, or release was performed.
+
+Resume prompt declined (2026-11-30): the user does not want a dashboard resume
+prompt. The existing featured course and Space shortcut remain unchanged. No
+code was added for it; Backspace to close an empty search was implemented earlier.
+
+Curriculum refinements (2026-11-30)
+
+- Replaced cumulative branch margins with absolute 14 px-per-depth row padding.
+  Folder rows keep only the name and compact completion count; total duration
+  is available through the native title tooltip.
+- Folders can contain direct lesson rows and child folders together, without an
+  extra "Lessons" subfolder. Counts and durations include all descendants.
+- Expansion is controlled by the tree for both branch folders and leaf lesson
+  lists. Expand all / Collapse all now affects every folder. Opening a lesson
+  reveals only its ancestors and preserves other manually opened folders.
+  Previously visited content remains mounted during collapse animations;
+  unopened folders still defer their children.
+- Local hierarchy comes from video directories relative to `course.folderPath`,
+  so literal em dashes in real folder names are not interpreted as nesting.
+  For remote/older data without reliable directory information, the exact
+  parser delimiter " — " remains the fallback. No database migration or
+  protected-file changes were needed.
+- Verified: 60 frontend hook/handler tests, TypeScript, and `git diff --check`
+  pass. Tests cover mixed directory contents, real paths with literal dashes,
+  deep indentation, retained rows, manual-open preservation, and controlled
+  leaf expansion. The existing native dev app is running with frontend HMR;
+  user verification of these refinements is pending.
+- No AppImage build, install, commit, push, or release performed.
+
+Folder metadata preference (2026-11-30): restored the completion count and
+duration on a second line beneath folder names for both parent and leaf
+folders, at the user's request. Other tree refinements remain unchanged.
+
+Preview build installed and re-integrated (2026-11-30)
+
+- The user approved an AppImage build/install, then changed the destination
+  from main to preview and explicitly requested Gear Lever integration again.
+  This supersedes the earlier request to hide the preview.
+- Built the current working tree at version 2.3.0, repacked a staged copy with
+  desktop Name `Ckourse Linux Preview`, and installed it atomically to
+  `~/AppImages/ckoursepreview.appimage`. SHA256:
+  `5fb2542a2079c313e67b51008d68ed0a24c3e7cd2ba7fe9a7767c0aa2f84fc2d`.
+- Restored `~/.local/share/applications/ckoursepreview.desktop` with its own
+  name, preview file path, and existing preview icon. Gear Lever's
+  `--list-installed` verifies both main and preview as separate entries.
+  Its integrate command said "already integrated" without creating an entry,
+  so the launcher was restored explicitly and the desktop database refreshed.
+- The main AppImage remains byte-identical (verified SHA256
+  `391044bb4c70385e532d99c9d401ce7ef70955f4b353a85c04d6a6a302f8004c`).
+  The older cached previews remain untouched. Preview and main retain the same
+  Tauri app identifier/data location; the preview launcher is not a data sandbox.
+- A FUSE boot smoke test with isolated XDG data/config/cache stayed running for
+  20 seconds (timeout 124). This verifies continued boot, not playback or UI.
+  All 60 UX tests and TypeScript passed before packaging. Existing updater
+  signing remains unconfigured; no updater artifacts or GitHub release created.
+  No version change, commit, or push was performed.
+
+Curriculum scroll containment (2026-12-01): added `overscroll-y-contain` to the
+right curriculum scroller so reaching its boundaries does not chain wheel or
+touch scrolling to the main page. `min-h-0` keeps this flex child constrained to
+the pane height. Native verification pending; preview has not been rebuilt.
+
+User verification and packaging approval (2026-12-01): the user confirmed the
+scroll containment is good and asked to commit, build, and install. The target
+remains the Gear Lever preview; main stays unchanged. All 61 UX tests,
+TypeScript, and `git diff --check` pass before committing. This batch includes
+the previously approved search, lazy-loading, shortcuts, removal Undo, and
+nested-curriculum changes. No push or release was requested.

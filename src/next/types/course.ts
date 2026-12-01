@@ -90,7 +90,7 @@ export interface NoteWithCourse {
   videoPath: string;
 }
 
-export interface SearchResult {
+export interface ContentSearchResult {
   kind: "course" | "lesson" | "section";
   courseId: number;
   courseTitle: string;
@@ -98,6 +98,20 @@ export interface SearchResult {
   lessonId: number | null;
   lessonTitle: string | null;
 }
+
+export interface NoteSearchResult {
+  kind: "note";
+  courseId: number;
+  courseTitle: string;
+  accentColor: string;
+  lessonId: number;
+  lessonTitle: string;
+  noteId: number;
+  excerpt: string;
+  timestamp: number | null;
+}
+
+export type SearchResult = ContentSearchResult | NoteSearchResult;
 
 export interface FavoriteLesson {
   id: number;

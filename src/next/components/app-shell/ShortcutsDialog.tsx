@@ -11,18 +11,20 @@ interface ShortcutGroup {
 }
 
 // Keep this in sync with the handlers in SidebarSearch, Dashboard, CourseDetail
-// and VideoPlayer. Keys listed here are the ones the 1.3 tree actually binds.
+// and VideoPlayer. Single-letter player shortcuts use lowercase keys; modifiers
+// are shown with Ctrl/⌘ because the same bindings work on Linux and macOS.
 const GROUPS: ShortcutGroup[] = [
   {
     title: "General",
     items: [
       { keys: ["/"], action: "Open search" },
-      { keys: ["Ctrl", "F"], action: "Toggle search" },
-      { keys: ["Ctrl", "Space"], action: "Toggle search" },
-      { keys: ["D"], action: "Go to dashboard" },
-      { keys: ["Ctrl", "N"], action: "Start a new note" },
-      { keys: ["⌘", "\\"], action: "Toggle sidebar" },
-      { keys: ["Ctrl", "Q"], action: "Quit app" },
+      { keys: ["Ctrl/⌘", "F"], action: "Toggle search" },
+      { keys: ["Ctrl/⌘", "Space"], action: "Toggle search" },
+      { keys: ["Ctrl/⌘", "K"], action: "Open search" },
+      { keys: ["D"], action: "Go to library" },
+      { keys: ["Ctrl/⌘", "N"], action: "Start a new note in this course" },
+      { keys: ["Ctrl/⌘", "\\"], action: "Toggle sidebar" },
+      { keys: ["Ctrl/⌘", "Q"], action: "Quit app" },
       { keys: ["Esc"], action: "Close dialogs" },
     ],
   },
@@ -32,14 +34,16 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ["type"], action: "Start searching directly" },
       { keys: ["↑", "↓", "←", "→"], action: "Move between courses" },
       { keys: ["Enter"], action: "Open the highlighted course" },
-      { keys: ["Space"], action: "Resume last-played video" },
+      { keys: ["Space"], action: "Resume last-played lesson" },
     ],
   },
   {
     title: "Search",
     items: [
       { keys: ["↑", "↓"], action: "Move through results" },
+      { keys: ["Tab"], action: "Focus the highlighted result" },
       { keys: ["Enter"], action: "Open the highlighted result" },
+      { keys: ["Backspace"], action: "Close when the input is empty" },
       { keys: ["Esc"], action: "Close search" },
     ],
   },
@@ -47,9 +51,9 @@ const GROUPS: ShortcutGroup[] = [
     title: "Player",
     items: [
       { keys: ["Space", "K"], action: "Play / pause" },
-      { keys: ["J", "L"], action: "Back / forward 10 seconds" },
-      { keys: ["0", "–", "9"], action: "Jump to 0%–90% of the video" },
+      { keys: ["J", "L"], action: "Back / forward" },
       { keys: ["←", "→"], action: "Seek" },
+      { keys: ["0", "–", "9"], action: "Jump to 0%–90% of the video" },
       { keys: ["↑", "↓"], action: "Volume" },
       { keys: ["N", "P"], action: "Next / previous lesson" },
       { keys: ["Shift", ","], action: "Slower playback" },
@@ -58,6 +62,7 @@ const GROUPS: ShortcutGroup[] = [
       { keys: ["M"], action: "Mute" },
       { keys: ["C"], action: "Subtitles" },
       { keys: ["V"], action: "Picture-in-picture" },
+      { keys: ["Esc"], action: "Leave fullscreen" },
     ],
   },
 ];
@@ -133,6 +138,10 @@ export function ShortcutsDialog({ className }: { className?: string }) {
                 <X className="size-4" />
               </button>
             </div>
+
+            <p className="mb-4 font-sans text-xs text-muted-foreground">
+              Shortcuts pause while you're typing.
+            </p>
 
             {GROUPS.map((group) => (
               <div key={group.title} className="mb-4 last:mb-0">

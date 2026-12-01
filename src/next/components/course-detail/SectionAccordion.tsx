@@ -15,6 +15,12 @@ interface SectionAccordionProps {
   section: Section;
   activeLessonId: number | undefined;
   navigationKey?: string;
+  /** Last path segment when nested under a folder in the curriculum tree. */
+  displayTitle?: string;
+  depth?: number;
+  expanded?: boolean;
+  onExpandedChange?: (open: boolean) => void;
+  hideHeader?: boolean;
   onSelectLesson: (lesson: Lesson) => void;
   onToggleComplete: (lessonId: number) => void;
   onToggleFavorite: (lessonId: number) => void;
@@ -24,6 +30,11 @@ export function SectionAccordion({
   section,
   activeLessonId,
   navigationKey,
+  displayTitle,
+  depth = 0,
+  expanded,
+  onExpandedChange,
+  hideHeader = false,
   onSelectLesson,
   onToggleComplete,
   onToggleFavorite,
@@ -37,14 +48,18 @@ export function SectionAccordion({
   const allComplete =
     completedCount === section.lessons.length && section.lessons.length > 0;
   const hasActiveLesson = section.lessons.some((l) => l.id === activeLessonId);
-  const [open, setOpen] = useState(hasActiveLesson);
+  const [localOpen, setOpen] = useState(hasActiveLesson);
+  const open = expanded ?? localOpen;
   // Don't build hundreds of hidden lesson rows on course entry. Once opened,
   // keep them mounted so closing/reopening retains the existing transitions.
   const [hasOpened, setHasOpened] = useState(hasActiveLesson);
+  useEffect(() => {
+    if (open) setHasOpened(true);
+  }, [open]);
 
   useEffect(() => {
     if (hasActiveLesson) setHasOpened(true);
-    setOpen(hasActiveLesson);
+    if (hasActiveLesson) setOpen(true);
   }, [hasActiveLesson, activeLessonId, navigationKey]);
   const sectionDuration = section.lessons.reduce(
     (sum, l) => sum + l.duration,
@@ -55,13 +70,25 @@ export function SectionAccordion({
 
   return (
     <div className="py-0.5" data-active-section={hasActiveLesson || undefined}>
-      <button
+      {!hideHeader && <button
         onClick={() => {
           setHasOpened(true);
-          setOpen((v) => !v);
+          if (onExpandedChange) onExpandedChange(!open);
+          else setOpen(!open);
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          e.stopPropagation();
+          const next = e.key === "ArrowRight";
+          if (next) setHasOpened(true);
+          if (onExpandedChange) onExpandedChange(next);
+          else setOpen(next);
         }}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-secondary/70"
+        title={sectionDuration > 0 ? formatDuration(sectionDuration) : undefined}
+        className="flex w-full items-center gap-3 rounded-xl py-2.5 pr-3 text-left transition-colors hover:bg-secondary/70"
+        style={{ paddingLeft: 12 + depth * 14 }}
       >
         {allComplete ? (
           <CheckCircle className="size-4 shrink-0 text-primary" weight="fill" aria-label="Section complete" />
@@ -70,7 +97,7 @@ export function SectionAccordion({
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-sans text-[13px] font-semibold text-foreground">{section.title}</span>
+          <span className="truncate font-sans text-[13px] font-semibold text-foreground">{displayTitle ?? section.title}</span>
           <span className="font-sans text-xs text-muted-foreground tabular-nums">
             {completedCount} of {section.lessons.length}
             {sectionDuration > 0 && <> · {formatDuration(sectionDuration)}</>}
@@ -84,7 +111,7 @@ export function SectionAccordion({
             transition: `transform 300ms ${EASE}`,
           }}
         />
-      </button>
+      </button>}
 
       <div
         inert={!open}
@@ -97,7 +124,7 @@ export function SectionAccordion({
       >
         <div className="overflow-hidden">
           <div className="flex flex-col gap-px pt-0.5 pb-2">
-            {(hasOpened || hasActiveLesson) && section.lessons.map((lesson, index) => {
+            {(hasOpened || hasActiveLesson || open) && section.lessons.map((lesson, index) => {
               const isActive = lesson.id === activeLessonId;
 
               return (
@@ -109,6 +136,7 @@ export function SectionAccordion({
                     isActive ? "bg-secondary" : "hover:bg-secondary/60",
                   )}
                   style={{
+                    paddingLeft: 12 + (hideHeader ? depth : depth + 1) * 14,
                     opacity: open ? 1 : 0,
                     transform: open ? "translateX(0)" : "translateX(-6px)",
                     transition: `opacity 300ms ${EASE} ${index * 30}ms, transform 300ms ${EASE} ${index * 30}ms, background-color 150ms`,

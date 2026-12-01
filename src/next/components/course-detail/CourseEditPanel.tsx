@@ -453,13 +453,13 @@ export function CourseEditPanel({
                         weight="bold"
                       />
                       <span className="font-sans text-xs text-destructive">
-                        This will delete all notes and progress. This cannot be
-                        undone.
+                        This deletes this course's notes and progress. You can
+                        undo for a few seconds after removal.
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button variant="destructive" size="sm" onClick={handleDelete}>
-                        Remove for good
+                        Remove course
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
                         Cancel

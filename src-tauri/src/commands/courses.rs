@@ -136,7 +136,105 @@ pub fn search_content(
         return Ok(vec![]);
     }
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    db::search_content(&conn, &query).map_err(|e| e.to_string())
+    search_titles(&conn, &query).map_err(|e| e.to_string())
+}
+
+// Keep candidate collection uncapped: relevance ranking in the frontend must
+// happen before result limits, or an exact match can be hidden by recent edits.
+fn search_titles(conn: &rusqlite::Connection, query: &str) -> rusqlite::Result<Vec<db::SearchResult>> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Ok(vec![]);
+    }
+    let condition = words.iter().map(|_| "instr(LOWER(title), ?) > 0")
+        .collect::<Vec<_>>().join(" AND ");
+    // instr treats %, _ and punctuation literally rather than as LIKE wildcards.
+    let sql = format!(
+        "SELECT kind, course_id, course_title, accent_color, lesson_id, lesson_title
+         FROM (
+           SELECT 'course' AS kind, id AS course_id, title AS course_title,
+                  accent_color, NULL AS lesson_id, NULL AS lesson_title,
+                  title, updated_at, 0 AS group_order
+           FROM courses
+           UNION ALL
+           SELECT 'section', s.course_id, c.title, c.accent_color,
+                  (SELECT l.id FROM lessons l WHERE l.section_id = s.id
+                   ORDER BY l.sort_order, l.id LIMIT 1),
+                  s.title, s.title, c.updated_at, 1
+           FROM sections s JOIN courses c ON c.id = s.course_id
+           WHERE EXISTS (SELECT 1 FROM lessons l WHERE l.section_id = s.id)
+           UNION ALL
+           SELECT 'lesson', s.course_id, c.title, c.accent_color,
+                  l.id, l.title, l.title, c.updated_at, 2
+           FROM lessons l JOIN sections s ON s.id = l.section_id
+           JOIN courses c ON c.id = s.course_id
+         )
+         WHERE {condition}
+         ORDER BY group_order, updated_at DESC, course_id, lesson_id"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(words.iter()), |row| {
+        Ok(db::SearchResult {
+            kind: row.get(0)?,
+            course_id: row.get(1)?,
+            course_title: row.get(2)?,
+            accent_color: row.get(3)?,
+            lesson_id: row.get(4)?,
+            lesson_title: row.get(5)?,
+        })
+    })?;
+    rows.collect()
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::search_titles;
+    use rusqlite::Connection;
+
+    fn fixture() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE courses (id INTEGER, title TEXT, accent_color TEXT, updated_at TEXT);
+             CREATE TABLE sections (id INTEGER, course_id INTEGER, title TEXT);
+             CREATE TABLE lessons (id INTEGER, section_id INTEGER, title TEXT, sort_order INTEGER);
+             INSERT INTO courses VALUES (1, 'Treatment of pulmonary embolism', '#5283E0', '2026-11-30');
+             INSERT INTO courses VALUES (2, 'A+B 100%_literal', '#5283E0', '2026-11-29');
+             INSERT INTO sections VALUES (1, 1, 'Embolism and its treatment');
+             INSERT INTO sections VALUES (2, 1, 'Empty embolism treatment folder');
+             INSERT INTO lessons VALUES (10, 1, 'Embolism treatment', 1);
+             INSERT INTO lessons VALUES (11, 1, 'Embolism diagnosis', 2);"
+        ).unwrap();
+        conn
+    }
+
+    #[test]
+    fn matches_every_word_in_any_order_across_titles() {
+        let conn = fixture();
+        let results = search_titles(&conn, "  EMBOLISM   treatment ").unwrap();
+        assert_eq!(results.len(), 3);
+        assert_eq!(results[0].kind, "course");
+        assert_eq!(results[1].kind, "section");
+        assert_eq!(results[1].lesson_id, Some(10));
+        assert_eq!(results[2].lesson_id, Some(10));
+        assert!(search_titles(&conn, "embolism missing").unwrap().is_empty());
+        assert!(search_titles(&conn, "  ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn punctuation_is_literal_and_candidates_are_not_capped() {
+        let conn = fixture();
+        assert_eq!(search_titles(&conn, "%_").unwrap().len(), 1);
+        assert_eq!(search_titles(&conn, "a+b").unwrap().len(), 1);
+        assert!(search_titles(&conn, "%x").unwrap().is_empty());
+        for id in 3..20 {
+            conn.execute(
+                "INSERT INTO courses VALUES (?1, 'Embolism treatment guide', '', '2026-11-28')",
+                [id],
+            ).unwrap();
+        }
+        assert_eq!(search_titles(&conn, "embolism treatment").unwrap()
+            .iter().filter(|r| r.kind == "course").count(), 18);
+    }
 }
 
 // --- File rescan (added/removed files vs. DB) ---

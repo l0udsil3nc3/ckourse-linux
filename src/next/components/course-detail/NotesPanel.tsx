@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   NotePencilIcon as NotePencil,
   PencilSimpleIcon as PencilSimple,
@@ -12,6 +12,9 @@ import { formatTimestamp } from "@/next/lib/format";
 
 interface NotesPanelProps {
   notes: Note[];
+  highlightedNoteId?: number;
+  revealNote?: boolean;
+  navigationKey?: string;
   videoTime: number;
   editingNoteId: number | null;
   showEditor: boolean;
@@ -25,6 +28,9 @@ interface NotesPanelProps {
 
 export function NotesPanel({
   notes,
+  highlightedNoteId,
+  revealNote = false,
+  navigationKey,
   videoTime,
   editingNoteId,
   showEditor,
@@ -35,8 +41,15 @@ export function NotesPanel({
   onSetShowEditor,
   onTimestampClick,
 }: NotesPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!revealNote || highlightedNoteId == null) return;
+    const card = panelRef.current?.querySelector<HTMLElement>(`[data-note-id="${highlightedNoteId}"]`);
+    card?.scrollIntoView({ block: "nearest" });
+  }, [highlightedNoteId, revealNote, navigationKey]);
+
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={panelRef} className="flex flex-col gap-3">
       {showEditor ? (
         <NoteEditor
           videoTime={videoTime}
@@ -66,6 +79,7 @@ export function NotesPanel({
           note={note}
           videoTime={videoTime}
           isEditing={editingNoteId === note.id}
+          highlighted={highlightedNoteId === note.id}
           onEdit={onEdit}
           onDelete={onDelete}
           onStartEdit={() => onSetEditing(note.id)}
@@ -81,6 +95,7 @@ interface NoteCardProps {
   note: Note;
   videoTime: number;
   isEditing: boolean;
+  highlighted: boolean;
   onEdit: (noteId: number, content: string) => void;
   onDelete: (noteId: number) => void;
   onStartEdit: () => void;
@@ -92,6 +107,7 @@ function NoteCard({
   note,
   videoTime,
   isEditing,
+  highlighted,
   onEdit,
   onDelete,
   onStartEdit,
@@ -119,7 +135,11 @@ function NoteCard({
 
   return (
     <div
-      className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-card"
+      data-note-id={note.id}
+      className={cn(
+        "group rounded-2xl border border-border px-4 py-3 shadow-card",
+        highlighted ? "bg-sidebar-accent" : "bg-card",
+      )}
       style={{ transitionTimingFunction: SNAPPY }}
     >
       <div className="flex items-start gap-2">

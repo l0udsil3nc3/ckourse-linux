@@ -2,12 +2,7 @@ import { PlusIcon as Plus } from "@phosphor-icons/react";
 import { cn } from "@/next/lib/utils";
 import { Button } from "@/next/components/ui/button";
 import emptyAnimation from "@/next/assets/lotties/empty.json";
-import LottieLib from "lottie-react";
-
-// Handle CJS/ESM default export interop: in some Vite/Rollup build modes
-// lottie-react resolves to the module namespace object rather than the component
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Lottie: React.ComponentType<{ animationData: unknown; loop?: boolean }> = (LottieLib as any).default ?? LottieLib;
+import { LazyLottie } from "@/next/components/LazyLottie";
 
 interface EmptyLibraryProps {
   onImport: () => void;
@@ -25,7 +20,7 @@ export function EmptyLibrary({ onImport, className }: EmptyLibraryProps) {
     >
       {/* Match the animation's 231×95 canvas so no letterboxing pads it vertically */}
       <div className="aspect-[231/95] w-90 max-w-full" aria-hidden="true">
-        <Lottie animationData={emptyAnimation} loop />
+        <LazyLottie animationData={emptyAnimation} loop className="size-full" />
       </div>
 
       <h3 className="mt-6 font-heading text-2xl font-semibold text-foreground">

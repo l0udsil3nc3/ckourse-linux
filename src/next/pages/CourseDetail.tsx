@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useContext } from "react";
+import { useState, useEffect, useCallback, useRef, useContext, lazy, Suspense } from "react";
 import { useParams, useNavigate, useSearchParams, useLocation, Link } from "react-router-dom";
 import { ActivePathContext } from "@/next/hooks/usePageVisible";
 import { toast } from "sonner";
@@ -21,17 +21,21 @@ import { ProgressRing } from "@/next/components/ui/progress-ring";
 import { SegmentedControl } from "@/next/components/ui/segmented-control";
 import type { VideoPlayerHandle } from "@/next/types";
 import { VideoPlayer } from "@/next/components/course-detail/VideoPlayer";
-import { SectionAccordion } from "@/next/components/course-detail/SectionAccordion";
+import { CurriculumTree } from "@/next/components/course-detail/CurriculumTree";
 import { NotesPanel } from "@/next/components/course-detail/NotesPanel";
 import { CourseEditPanel } from "@/next/components/course-detail/CourseEditPanel";
 import { CourseCelebration } from "@/next/components/course-detail/CourseCelebration";
-import { PdfViewer } from "@/next/components/course-detail/PdfViewer";
+// The PDF viewer and pdf.js are only needed when someone opens a resource.
+const PdfViewer = lazy(() =>
+  import("@/next/components/course-detail/PdfViewer").then((module) => ({ default: module.PdfViewer })),
+);
 import { ResourceList } from "@/next/components/course-detail/ResourceList";
 import { SPRING_SMOOTH } from "@/next/lib/constants";
 import { formatDuration } from "@/next/lib/format";
 import type { Note, Course, CourseDetail as CourseDetailData, Lesson, Resource, Subtitle } from "@/next/types";
 import { useSettings } from "@/next/hooks/useSettings";
 import { routeTitles } from "@/next/components/app-shell/constants";
+import { removeCourseWithUndo } from "@/next/lib/courseDelete";
 import {
   getCourse,
   getCourseDetail,
@@ -43,7 +47,6 @@ import {
   updateLessonDuration,
   updateCourse,
   resetCourseProgress,
-  deleteCourse,
   toggleBookmark,
   toggleFavorite,
   addNote as storeAddNote,
@@ -70,6 +73,7 @@ export function CourseDetail({ className }: CourseDetailProps) {
   const lessonParam = searchParams.get("lesson");
   const fromParam = searchParams.get("from") || "/";
   const seekParam = searchParams.get("t");
+  const noteParam = searchParams.get("note");
   const location = useLocation();
 
   const [course, setCourse] = useState<Course | null>(null);
@@ -171,10 +175,7 @@ export function CourseDetail({ className }: CourseDetailProps) {
         onFilesSynced={async () => {
           await reload();
         }}
-        onDelete={async () => {
-          await deleteCourse(course.id);
-          navigate(fromParam);
-        }}
+        onDelete={async () => { await removeCourseWithUndo(course, fromParam, navigate); }}
         onBack={() => setEditing(false)}
         className={className}
       />
@@ -187,6 +188,7 @@ export function CourseDetail({ className }: CourseDetailProps) {
       courseData={courseData}
       initialLessonId={lessonParam ? Number(lessonParam) : undefined}
       initialSeek={seekParam ? Number(seekParam) : undefined}
+      initialNoteId={noteParam ? Number(noteParam) : undefined}
       navKey={location.key}
       backTo={fromParam}
       isVisible={isVisible}
@@ -206,6 +208,7 @@ function CourseDetailInner({
   courseData,
   initialLessonId,
   initialSeek,
+  initialNoteId,
   navKey,
   backTo,
   isVisible,
@@ -219,6 +222,8 @@ function CourseDetailInner({
   initialLessonId?: number;
   /** Seconds into the lesson to start at (?t=), e.g. from a note's timestamp */
   initialSeek?: number;
+  /** A search result's note, revealed after course notes have loaded. */
+  initialNoteId?: number;
   /** Changes on every navigation, so revisiting the same link re-applies it */
   navKey: string;
   backTo: string;
@@ -312,19 +317,42 @@ function CourseDetailInner({
   // Arriving from a note's timestamp: land on that moment once its lesson is the active one.
   // The player holds the seek until the video is ready, so the resume position can't override it.
   const noteSeekRef = useRef<{ lessonId: number; seconds: number } | null>(null);
+  const noteNavigationRef = useRef<string | null>(null);
+  const [noteTarget, setNoteTarget] = useState<{ id: number; lessonId: number; navKey: string } | null>(null);
   useEffect(() => {
     const lessonId = initialLessonId ?? activeLesson?.id;
     noteSeekRef.current =
-      initialSeek != null && Number.isFinite(initialSeek) && lessonId != null
+      initialNoteId == null && initialSeek != null && Number.isFinite(initialSeek) && lessonId != null
         ? { lessonId, seconds: initialSeek }
         : null;
   }, [navKey]);
+  useEffect(() => {
+    if (!isVisible || initialNoteId == null || noteNavigationRef.current === navKey) return;
+    const note = notes.find((n) => n.id === initialNoteId);
+    if (!note) return;
+    noteNavigationRef.current = navKey;
+    // Resolve the stored video identity too: a rescan can change lesson IDs.
+    const lesson = allLessons.find((l) => l.id === note.lessonId &&
+      (!note.videoPath || l.videoPath === note.videoPath))
+      ?? allLessons.find((l) => !!note.videoPath && l.videoPath === note.videoPath);
+    setActiveTab("notes");
+    setOpenPdf(null);
+    if (!lesson) {
+      toast.error("This note's lesson is no longer in the course.");
+      return;
+    }
+    setActiveLessonId(lesson.id);
+    setNoteTarget({ id: note.id, lessonId: lesson.id, navKey });
+    if (initialSeek != null && Number.isFinite(initialSeek) && initialSeek >= 0) {
+      noteSeekRef.current = { lessonId: lesson.id, seconds: initialSeek };
+    }
+  }, [notes, navKey, initialNoteId, initialSeek, isVisible, courseData]);
   useEffect(() => {
     const seek = noteSeekRef.current;
     if (!seek || activeLesson?.id !== seek.lessonId) return;
     noteSeekRef.current = null;
     videoPlayerRef.current?.seekTo(seek.seconds);
-  }, [navKey, activeLesson?.id]);
+  }, [navKey, activeLesson?.id, notes, isVisible, courseData]);
   const [pendingTimestampNav, setPendingTimestampNav] = useState<{
     seconds: number;
     lessonId: number;
@@ -945,6 +973,10 @@ function CourseDetailInner({
             {activeTab === "notes" && (
               <NotesPanel
                 notes={lessonNotes}
+                highlightedNoteId={noteTarget?.navKey === navKey && noteTarget.lessonId === activeLesson?.id
+                  ? noteTarget.id : undefined}
+                revealNote={initialSeek == null && isVisible}
+                navigationKey={navKey}
                 videoTime={Math.floor(videoTime)}
                 editingNoteId={editingNoteId}
                 showEditor={showEditor}
@@ -983,7 +1015,7 @@ function CourseDetailInner({
             </div>
             <div
               ref={curriculumRef}
-              className="flex-1 overflow-y-auto px-2 pb-6"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pb-6"
               onTransitionEnd={(e) => {
                 // The initial layout pass may run while the folder is still
                 // expanding. Reveal again once its rows reach their final size.
@@ -992,30 +1024,30 @@ function CourseDetailInner({
                 }
               }}
             >
-              {courseData.sections.map((section) => (
-                <SectionAccordion
-                  key={section.id}
-                  section={section}
-                  activeLessonId={activeLesson?.id}
-                  navigationKey={navKey}
-                  onSelectLesson={handleSelectLesson}
-                  onToggleComplete={handleToggleComplete}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              ))}
+              <CurriculumTree
+                sections={courseData.sections}
+                folderPath={course.folderPath}
+                activeLessonId={activeLesson?.id}
+                navigationKey={navKey}
+                onSelectLesson={handleSelectLesson}
+                onToggleComplete={handleToggleComplete}
+                onToggleFavorite={handleToggleFavorite}
+              />
             </div>
           </div>
         </div>
       </div>
 
       {openPdf && (
-        <PdfViewer
-          resource={openPdf}
-          onClose={() => setOpenPdf(null)}
-          onOpenExternally={
-            isRemotePath(openPdf.path) ? undefined : () => void openExternally(openPdf)
-          }
-        />
+        <Suspense fallback={null}>
+          <PdfViewer
+            resource={openPdf}
+            onClose={() => setOpenPdf(null)}
+            onOpenExternally={
+              isRemotePath(openPdf.path) ? undefined : () => void openExternally(openPdf)
+            }
+          />
+        </Suspense>
       )}
 
       <CourseCelebration
