@@ -553,6 +553,14 @@ function CourseDetailInner({
     if (!activeLesson) return;
     const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
     if (idx >= 0 && idx < allLessons.length - 1) {
+      await switchLesson(allLessons[idx + 1]);
+    }
+  }, [activeLesson, allLessons, switchLesson]);
+
+  const handleAutoNextLesson = useCallback(async () => {
+    if (!activeLesson) return;
+    const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
+    if (idx >= 0 && idx < allLessons.length - 1) {
       await switchLesson(allLessons[idx + 1], true);
     }
   }, [activeLesson, allLessons, switchLesson]);
@@ -561,7 +569,7 @@ function CourseDetailInner({
     if (!activeLesson) return;
     const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
     if (idx <= 0) return;
-    await switchLesson(allLessons[idx - 1], true);
+    await switchLesson(allLessons[idx - 1]);
   }, [activeLesson, allLessons, switchLesson]);
 
   // Ctrl/Cmd+N: jump to the Notes tab and open a fresh note, as long as the
@@ -864,6 +872,7 @@ function CourseDetailInner({
             onPlayStateChange={handlePlayStateChange}
             onEnded={handleVideoEnded}
             onNext={handleNextLesson}
+            onAutoNext={handleAutoNextLesson}
             onPrev={handlePrevLesson}
           />
 

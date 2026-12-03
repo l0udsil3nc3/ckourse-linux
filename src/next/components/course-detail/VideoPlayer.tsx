@@ -54,6 +54,7 @@ interface VideoPlayerProps {
   onPlayStateChange?: (playing: boolean) => void;
   onEnded?: () => void;
   onNext?: () => void;
+  onAutoNext?: () => void;
   onPrev?: () => void;
 }
 
@@ -228,6 +229,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   onPlayStateChange,
   onEnded,
   onNext,
+  onAutoNext,
   onPrev,
 }, ref) {
   const navigate = useNavigate();
@@ -375,7 +377,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
     if (autoSkipFiredRef.current) return;
     if (autoSkipRemaining <= 0) {
       autoSkipFiredRef.current = true;
-      onNext?.();
+      onAutoNext?.();
       return;
     }
     const tick = AUTO_SKIP_TICK_MS / 1000;
@@ -383,7 +385,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
       setAutoSkipRemaining((t) => t - tick);
     }, AUTO_SKIP_TICK_MS);
     return () => clearTimeout(timer);
-  }, [hasEnded, hasNext, autoSkipEnabled, autoSkipCancelled, autoSkipRemaining, autoSkipSeconds, onNext]);
+  }, [hasEnded, hasNext, autoSkipEnabled, autoSkipCancelled, autoSkipRemaining, autoSkipSeconds, onAutoNext]);
 
   // Reset auto-skip cancelled state when lesson changes
   useEffect(() => {

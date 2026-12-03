@@ -1008,3 +1008,10 @@ the preview separately from main. Main is unchanged (SHA256
 An isolated 20-second boot smoke test timed out normally (exit 124); its
 log says the bundled GStreamer plugin was not found in expected paths, so
 playback is **not verified**. No push, release, or main promotion.
+
+Manual lesson navigation remains paused (2026-12-03): the Next/Previous
+buttons and `N`/`P` shortcuts now select a lesson without requesting autoplay.
+The separate end-of-video countdown still auto-advances with playback,
+honoring the existing autoplay setting. Regression tests cover manual
+navigation in both directions and the automatic path.
+Native dev verification pending; preview has not been rebuilt for this change.

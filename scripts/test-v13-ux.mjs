@@ -802,10 +802,19 @@ test("selecting a lesson does not mark it recent until playback starts", async (
   await h.player().onNext();
   await h.d.flush();
   assert.equal(h.player().lesson.id, 2);
+  assert.equal(h.player().autoPlay, false, "Next button and N shortcut open the lesson paused");
   assert.deepEqual(h.watched, []);
   h.player().onPlayStateChange(true);
   await h.d.flush();
   assert.deepEqual(h.watched, [2]);
+});
+
+test("end-of-video auto-advance still requests playback", async () => {
+  const h = await courseHarness();
+  await h.player().onAutoNext();
+  await h.d.flush();
+  assert.equal(h.player().lesson.id, 2);
+  assert.equal(h.player().autoPlay, true);
 });
 
 test("playback marks last-watched without waiting for lesson switches", async () => {
@@ -864,6 +873,7 @@ test("previous is awaited and cleanup does not save a new lesson's time under th
   await h.player().onPrev();
   await h.d.flush();
   assert.equal(h.player().lesson.id, 1);
+  assert.equal(h.player().autoPlay, false, "Previous button and P shortcut open the lesson paused");
   assert.ok(h.saves.some(([id, time]) => id === 1 && time === 23));
   assert.ok(h.saves.some(([id, time]) => id === 2 && time === 72));
   assert.ok(!h.saves.some(([id, time]) => id === 1 && time === 72));
