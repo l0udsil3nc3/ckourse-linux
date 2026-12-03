@@ -783,7 +783,8 @@ test("switching awaits the outgoing save; repeated next presses do not overlap",
   await firstSwitch;
   await h.d.flush();
   assert.equal(h.player().lesson.id, 2);
-  assert.deepEqual(events.slice(0, 2), [["save", 1, 23], ["watched", 2]]);
+  assert.deepEqual(events.filter(([e]) => e === "watched"), []);
+  assert.ok(events.filter(([e]) => e === "save").every(([, id, time]) => id === 1 && time === 23));
 });
 
 test("failed save keeps the current lesson open and reports the problem", async () => {
@@ -796,22 +797,18 @@ test("failed save keeps the current lesson open and reports the problem", async 
   assert.equal(h.errors.length, 1);
 });
 
-test("failed last-watched write keeps the lesson open and allows retry", async () => {
-  let fail = true;
-  const h = await courseHarness({
-    setLastWatched: async () => { if (fail) throw new Error("disk full"); },
-  });
-  await h.player().onNext();
-  await h.d.flush();
-  assert.equal(h.player().lesson.id, 1);
-  assert.equal(h.errors.length, 1);
-  fail = false;
+test("selecting a lesson does not mark it recent until playback starts", async () => {
+  const h = await courseHarness();
   await h.player().onNext();
   await h.d.flush();
   assert.equal(h.player().lesson.id, 2);
+  assert.deepEqual(h.watched, []);
+  h.player().onPlayStateChange(true);
+  await h.d.flush();
+  assert.deepEqual(h.watched, [2]);
 });
 
-test("last-watched writes preserve playback then switch order", async () => {
+test("playback marks last-watched without waiting for lesson switches", async () => {
   const pending = deferred(), calls = [];
   const h = await courseHarness({
     setLastWatched: async (_, id) => {
@@ -826,12 +823,13 @@ test("last-watched writes preserve playback then switch order", async () => {
   pending.resolve();
   await next;
   await h.d.flush();
-  assert.deepEqual(calls, [1, 2]);
+  assert.deepEqual(calls, [1]);
 });
 
 test("a pending switch cannot start playback after leaving the course", async () => {
   const pending = deferred();
-  const h = await courseHarness({ setLastWatched: () => pending.promise });
+  const h = await courseHarness({ saveLessonPosition: async () => { await pending.promise; } });
+  h.player().onTimeUpdate(23);
   const next = h.player().onNext();
   await h.d.flush();
   h.props.isVisible = false;
@@ -845,7 +843,8 @@ test("a pending switch cannot start playback after leaving the course", async ()
 
 test("a pending switch cannot override a newer lesson deep link", async () => {
   const pending = deferred();
-  const h = await courseHarness({ setLastWatched: () => pending.promise });
+  const h = await courseHarness({ saveLessonPosition: async () => { await pending.promise; } });
+  h.player().onTimeUpdate(23);
   const next = h.player().onNext();
   await h.d.flush();
   h.props.navKey = "new-deep-link";

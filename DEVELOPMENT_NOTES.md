@@ -987,3 +987,8 @@ remains the Gear Lever preview; main stays unchanged. All 61 UX tests,
 TypeScript, and `git diff --check` pass before committing. This batch includes
 the previously approved search, lazy-loading, shortcuts, removal Undo, and
 nested-curriculum changes. No push or release was requested.
+
+Recents only on playback (2026-12-01): `CourseDetail.switchLesson` no longer
+marks lessons as last-watched on selection/open. `handlePlayStateChange` still
+marks the active lesson on actual playback, so recents/resume update on play,
+not on opening. Regression coverage added in `scripts/test-v13-ux.mjs`.

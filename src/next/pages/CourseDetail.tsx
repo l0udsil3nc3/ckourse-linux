@@ -482,10 +482,8 @@ function CourseDetailInner({
     try {
       videoPlayerRef.current?.pause();
       if (activeLesson) await savePosition(activeLesson.id);
-      if (!stillCurrent()) return;
-      await markLastWatched(lesson.id);
-      // A pending database write must not start playback after the course was
-      // hidden/unmounted while the write was in flight.
+      // A pending save must not start playback or change lessons after the
+      // course was hidden/unmounted while the write was in flight.
       if (!stillCurrent()) return;
       if (seconds !== undefined) {
         noteSeekRef.current = { lessonId: lesson.id, seconds };
@@ -511,7 +509,7 @@ function CourseDetailInner({
     } finally {
       switchingRef.current = false;
     }
-  }, [activeLesson?.id, savePosition, markLastWatched, onDataChange]);
+  }, [activeLesson?.id, savePosition, onDataChange]);
 
   const handleSelectLesson = useCallback(
     (lesson: Lesson) => switchLesson(lesson),
