@@ -109,7 +109,7 @@ export function CourseDetail({ className }: CourseDetailProps) {
 
   // Refresh data when this page becomes visible again (keep-alive)
   const activePath = useContext(ActivePathContext);
-  const isVisible = activePath.startsWith(`/course/${courseId}`);
+  const isVisible = activePath.split("::")[0] === `/course/${courseId}`;
   const hasMountedRef = useRef(false);
   useEffect(() => {
     if (!isVisible) return;
@@ -859,6 +859,7 @@ function CourseDetailInner({
             lesson={activeLesson}
             subtitles={subtitles}
             hasNext={!!hasNext}
+            shortcutsEnabled={isVisible}
             accentColor={course.accentColor}
             autoPlay={autoPlay}
             autoSkipEnabled={settings.autoplay_next}
@@ -1001,7 +1002,7 @@ function CourseDetailInner({
         <div
           id="course-curriculum"
           inert={!curriculumOpen}
-          className="overflow-clip lg:sticky lg:top-0 lg:h-[calc(100vh-1rem)] lg:shrink-0 lg:self-start"
+          className="overflow-clip lg:sticky lg:top-0 lg:h-[calc(100vh-1rem)] lg:shrink-0 lg:self-start [&_:focus-visible]:outline-hidden"
           style={{
             width: curriculumOpen ? 368 : 0,
             transition: `width ${SPRING_SMOOTH}`,

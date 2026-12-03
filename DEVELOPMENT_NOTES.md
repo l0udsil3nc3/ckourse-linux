@@ -1027,3 +1027,18 @@ verified separately in Gear Lever. The previous preview is backed up as
 remains unchanged (SHA256
 `391044bb4c70385e532d99c9d401ce7ef70955f4b353a85c04d6a6a302f8004c`).
 No push or release.
+
+Space at video end (2026-12-03): when the current video has ended and another
+lesson is available, Space now runs the autoplay next-lesson path instead of
+replaying the ended video. If no next lesson exists, Space retains replay
+behavior; `K` still uses the regular play/pause/replay toggle. UX tests (62)
+and TypeScript pass. Native dev verification pending; preview unchanged.
+
+Sidebar focus: items in the left sidebar (including Recent lessons) and
+right-hand Course content panel have no focus outline in the standard themes.
+Tab navigation and active-item styling are preserved.
+
+Player shortcuts remain available with a lesson title focused. Only the
+visible course player listens for shortcuts; handled key events and text
+composition are ignored. Holding Space or `K` no longer repeatedly toggles
+playback.

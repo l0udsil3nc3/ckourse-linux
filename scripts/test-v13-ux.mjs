@@ -838,11 +838,13 @@ test("playback marks last-watched without waiting for lesson switches", async ()
 test("a pending switch cannot start playback after leaving the course", async () => {
   const pending = deferred();
   const h = await courseHarness({ saveLessonPosition: async () => { await pending.promise; } });
+  assert.equal(h.player().shortcutsEnabled, true);
   h.player().onTimeUpdate(23);
   const next = h.player().onNext();
   await h.d.flush();
   h.props.isVisible = false;
   h.d.render();
+  assert.equal(h.player().shortcutsEnabled, false);
   pending.resolve();
   await next;
   await h.d.flush();

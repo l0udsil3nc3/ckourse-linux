@@ -41,6 +41,7 @@ interface VideoPlayerProps {
   lesson: Lesson | undefined;
   subtitles: Subtitle[];
   hasNext: boolean;
+  shortcutsEnabled: boolean;
   accentColor?: string;
   autoPlay?: boolean;
   autoSkipEnabled?: boolean;
@@ -216,6 +217,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   lesson,
   subtitles,
   hasNext,
+  shortcutsEnabled,
   accentColor,
   autoPlay,
   autoSkipEnabled = true,
@@ -593,8 +595,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
   }, []);
 
   useEffect(() => {
+    if (!shortcutsEnabled) return;
     function handleKeyDown(e: KeyboardEvent) {
-      if (!videoRef.current) return;
+      if (e.defaultPrevented || e.isComposing || !videoRef.current) return;
       // Don't capture when typing in inputs
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -620,8 +623,12 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
         case " ":
         case "k":
           e.preventDefault();
-          // togglePlay knows about ended/starved states; keep one code path.
-          togglePlay();
+          if (e.repeat) break;
+          if (e.key === " " && hasEnded && hasNext && onAutoNext) {
+            onAutoNext();
+          } else {
+            togglePlay();
+          }
           resetHideTimer();
           break;
         case "ArrowLeft":
@@ -723,7 +730,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(funct
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [playbackSpeed, hasEnded, skipSeconds, resetHideTimer, onNext, onPrev, onTimeUpdate, pressSeek, cancelPendingSeek, commitSeek]);
+  }, [shortcutsEnabled, playbackSpeed, hasEnded, hasNext, skipSeconds, resetHideTimer, onNext, onAutoNext, onPrev, onTimeUpdate, pressSeek, cancelPendingSeek, commitSeek]);
 
   const togglePlay = useCallback(() => {
     if (!videoRef.current) return;

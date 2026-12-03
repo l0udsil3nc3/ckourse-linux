@@ -94,7 +94,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="flex h-screen bg-sidebar text-foreground">
       <aside
-        className="flex shrink-0 flex-col will-change-[width]"
+        className="flex shrink-0 flex-col will-change-[width] [&_:focus-visible]:outline-hidden"
         style={{ width: sidebarWidth, transition: `width ${spring()}` }}
       >
         {/* Toolbar band: the traffic lights hold the left end, our controls the right, on one
