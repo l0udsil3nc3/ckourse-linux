@@ -700,6 +700,17 @@ async function courseHarness(overrides = {}, propOverrides = {}) {
   return { d, saves, watched, errors, props, first, second, player };
 }
 
+test("the video label follows a course rename without changing the imported section", async () => {
+  const h = await courseHarness();
+  h.props.course = { ...h.props.course, title: "Renamed course" };
+  h.d.render();
+  const label = elements(h.d.output, "p").find((node) =>
+    node.props.children?.[0] === "Renamed course");
+  assert.ok(label);
+  assert.doesNotMatch(JSON.stringify(label.props.children), /Section/);
+  assert.equal(h.props.courseData.sections[0].title, "Section");
+});
+
 test("shared-video notes retain note IDs and target the active lesson", async () => {
   const h = await courseHarness({
     getCourseNotes: async () => [

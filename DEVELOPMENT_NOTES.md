@@ -1052,3 +1052,14 @@ The previous preview is backed up as
 The isolated boot test stayed running for 15 seconds and logged the existing
 GStreamer plugin-path warning. Playback was not verified in that test.
 Main is byte-identical to the previous install.
+
+Recent lessons shows the most recently played lecture per course. The query
+selects one lesson per course before taking the sidebar's three results, so
+watching many lectures in one course cannot crowd out other courses. Opening
+a lecture without playing it still does not change recents. Verified the
+query against SQLite with 17 newer lectures in one course; all 62 UX tests
+and TypeScript also pass.
+
+The line beneath the video uses the saved course title, so renaming a course
+updates that label even if its imported section still has the original name.
+For courses with multiple sections, the current section remains in the line.

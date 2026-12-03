@@ -786,7 +786,7 @@ function CourseDetailInner({
   const activeIndex = activeLesson ? allLessons.findIndex((l) => l.id === activeLesson.id) : -1;
   const hasNext = activeIndex >= 0 && activeIndex < allLessons.length - 1;
   const upcoming = hasNext ? allLessons[activeIndex + 1] : null;
-  const activeSection = activeLesson
+  const activeSection = activeLesson && courseData.sections.length > 1
     ? courseData.sections.find((s) => s.lessons.some((l) => l.id === activeLesson.id))
     : undefined;
   const isDrive = course.folderPath.startsWith("gdrive:");
@@ -881,7 +881,7 @@ function CourseDetailInner({
             <div className="mt-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div className="min-w-0">
                 <p className="truncate font-sans text-[13px] text-muted-foreground tabular-nums">
-                  {activeSection && <>{activeSection.title} · </>}
+                  {course.title} · {activeSection && <>{activeSection.title} · </>}
                   Lesson {activeIndex + 1} of {allLessons.length}
                   {activeLesson.duration > 0 && <> · {formatDuration(activeLesson.duration)}</>}
                 </p>

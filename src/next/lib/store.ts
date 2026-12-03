@@ -234,7 +234,7 @@ export interface RecentLesson {
   lastWatchedAt: string;
 }
 
-/** Last played videos across the whole library, newest first. */
+/** Latest played video per course, newest first. */
 export async function getRecentLessons(limit = 3): Promise<RecentLesson[]> {
   return invoke<RecentLesson[]>("get_recent_lessons", { limit });
 }
