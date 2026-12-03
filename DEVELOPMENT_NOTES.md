@@ -1031,8 +1031,7 @@ No push or release.
 Space at video end (2026-12-03): when the current video has ended and another
 lesson is available, Space now runs the autoplay next-lesson path instead of
 replaying the ended video. If no next lesson exists, Space retains replay
-behavior; `K` still uses the regular play/pause/replay toggle. UX tests (62)
-and TypeScript pass. Native dev verification pending; preview unchanged.
+behavior; `K` still uses the regular play/pause/replay toggle.
 
 Sidebar focus: items in the left sidebar (including Recent lessons) and
 right-hand Course content panel have no focus outline in the standard themes.
@@ -1042,3 +1041,14 @@ Player shortcuts remain available with a lesson title focused. Only the
 visible course player listens for shortcuts; handled key events and text
 composition are ignored. Holding Space or `K` no longer repeatedly toggles
 playback.
+
+Sidebar and shortcut preview update (2026-12-03): all 62 UX tests and
+TypeScript passed. The native dev session launched on port 1430 and received
+the sidebar update. AppImage packaging for `10ffdb1` succeeded, and Gear Lever
+lists the installed preview separately from main. Preview SHA256:
+`d939c14522fd3e845e8bf1f21ff34f72a47eb4edb109e7c27fe64b9ef5df16f9`.
+The previous preview is backed up as
+`~/.cache/ckourse/preview/backups/ckoursepreview-7fedd1c6.appimage`.
+The isolated boot test stayed running for 15 seconds and logged the existing
+GStreamer plugin-path warning. Playback was not verified in that test.
+Main is byte-identical to the previous install.
