@@ -1013,5 +1013,17 @@ Manual lesson navigation remains paused (2026-12-03): the Next/Previous
 buttons and `N`/`P` shortcuts now select a lesson without requesting autoplay.
 The separate end-of-video countdown still auto-advances with playback,
 honoring the existing autoplay setting. Regression tests cover manual
-navigation in both directions and the automatic path.
-Native dev verification pending; preview has not been rebuilt for this change.
+navigation in both directions and the automatic path; all 62 UX tests and
+TypeScript pass.
+
+Manual navigation preview update (2026-12-03): commit `2a7f8e2` built and
+packaged successfully. The AppImage passed an isolated 20-second boot smoke
+test (exit 124), but the log reported the bundled GStreamer plugin missing
+from expected paths; playback is not verified by this smoke test. Installed
+atomically to `~/AppImages/ckoursepreview.appimage` (SHA256
+`7fedd1c6575c9174d71cf0512262ba0dcd5adf5d521ed68c66bf0528bdaf8bd4`) and
+verified separately in Gear Lever. The previous preview is backed up as
+`~/.cache/ckourse/preview/backups/ckoursepreview-2b96ba06.appimage`. Main
+remains unchanged (SHA256
+`391044bb4c70385e532d99c9d401ce7ef70955f4b353a85c04d6a6a302f8004c`).
+No push or release.
