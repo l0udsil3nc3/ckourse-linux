@@ -1063,3 +1063,12 @@ and TypeScript also pass.
 The line beneath the video uses the saved course title, so renaming a course
 updates that label even if its imported section still has the original name.
 For courses with multiple sections, the current section remains in the line.
+
+Recents and title preview update: dev was closed after the native run, and
+all 63 UX tests and TypeScript passed before packaging `53177e5`. Gear Lever
+lists the updated preview separately from main. Preview SHA256:
+`bd911f1e36e5a5816c3bbba466e1cf2684d43a8177e60e730b3f314dcf24a267`.
+The prior preview is backed up as
+`~/.cache/ckourse/preview/backups/ckoursepreview-d939c145.appimage`.
+The isolated 15-second boot test passed with the existing GStreamer
+plugin-path warning; it did not verify playback. Main is unchanged.
