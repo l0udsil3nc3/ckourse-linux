@@ -979,7 +979,7 @@ Preview build installed and re-integrated (2026-11-30)
 Curriculum scroll containment (2026-12-01): added `overscroll-y-contain` to the
 right curriculum scroller so reaching its boundaries does not chain wheel or
 touch scrolling to the main page. `min-h-0` keeps this flex child constrained to
-the pane height. Native verification pending; preview has not been rebuilt.
+the pane height. User confirmed the behavior; this is included in the preview.
 
 User verification and packaging approval (2026-12-01): the user confirmed the
 scroll containment is good and asked to commit, build, and install. The target
@@ -988,7 +988,23 @@ TypeScript, and `git diff --check` pass before committing. This batch includes
 the previously approved search, lazy-loading, shortcuts, removal Undo, and
 nested-curriculum changes. No push or release was requested.
 
-Recents only on playback (2026-12-01): `CourseDetail.switchLesson` no longer
+Recents only on playback (2026-12-03): `CourseDetail.switchLesson` no longer
 marks lessons as last-watched on selection/open. `handlePlayStateChange` still
 marks the active lesson on actual playback, so recents/resume update on play,
 not on opening. Regression coverage added in `scripts/test-v13-ux.mjs`.
+
+Preview update (2026-12-03): commit `acf9577` was reviewed; all 61 UX tests,
+TypeScript, and `git diff --check` pass. The release compilation succeeded but
+Tauri's `linuxdeploy` packaging failed. As on the preceding preview update,
+the completed AppDir was repacked offline with the existing preview's AppImage
+runtime, patched GStreamer search/cache hook, and removal of the tested
+conflicting display libraries. The preview was atomically installed to
+`~/AppImages/ckoursepreview.appimage` (SHA256
+`2b96ba0650a19f095496925e1aa27bb80156a77ae4ea5315c0d174027d610d3e`);
+the previous preview (`d7b1d37041a87b9534698b507f3097f029bc7f4ceb03f910cc458fe0e355823b`)
+was backed up under `~/.cache/ckourse/preview/backups/`. Gear Lever lists
+the preview separately from main. Main is unchanged (SHA256
+`391044bb4c70385e532d99c9d401ce7ef70955f4b353a85c04d6a6a302f8004c`).
+An isolated 20-second boot smoke test timed out normally (exit 124); its
+log says the bundled GStreamer plugin was not found in expected paths, so
+playback is **not verified**. No push, release, or main promotion.
