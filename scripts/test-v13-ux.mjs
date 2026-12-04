@@ -168,7 +168,7 @@ async function searchHarness() {
     stopPropagation() { this.stopped = true; },
   });
   return {
-    d, requests, destinations, rows, modal, event, input,
+    d, requests, destinations, rows, modal, event, input, listeners,
     async open() { buttons()[0].props.onClick(); await d.flush(); },
     async change(value) {
       elements(d.output, "input")[0].props.onChange({ target: { value } });
@@ -309,6 +309,20 @@ test("search arrows move focus with selection and Space stays inside the modal",
   h.modal().props.onKeyDown(space);
   assert.equal(space.stopped, true);
   assert.equal(space.prevented, false);
+});
+
+test("Ctrl+Space closes open search while the query field has focus", async () => {
+  const h = await searchHarness();
+  await h.open();
+  await h.change("cardio");
+  const toggle = Object.assign(h.event(" "), { ctrlKey: true });
+  h.modal().props.onKeyDown(toggle);
+  assert.equal(toggle.stopped, false);
+  h.listeners.get("keydown")(toggle);
+  await h.d.flush();
+  assert.equal(toggle.prevented, true);
+  assert.equal(elements(h.d.output, "div")
+    .find((el) => el.props.role === "dialog").props["aria-hidden"], true);
 });
 
 test("unmount cancels scheduled search work", async () => {

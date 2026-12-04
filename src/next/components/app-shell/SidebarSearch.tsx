@@ -220,7 +220,16 @@ export function SidebarSearch({ collapsed }: SidebarSearchProps) {
     }
     // Keep these keys inside the dialog: the player's window-level handler
     // would otherwise treat arrows as seeks when focus is on a result row.
-    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " " || e.key === "Escape") {
+    // Modified Space is the global search toggle, so let it reach the
+    // document-level shortcut instead of swallowing it here.
+    const modifiedSpace = e.key === " " && (e.ctrlKey || e.metaKey);
+    if (
+      e.key === "ArrowDown" ||
+      e.key === "ArrowUp" ||
+      e.key === "Enter" ||
+      (e.key === " " && !modifiedSpace) ||
+      e.key === "Escape"
+    ) {
       e.stopPropagation();
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
