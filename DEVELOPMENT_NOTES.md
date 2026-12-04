@@ -1009,6 +1009,13 @@ An isolated 20-second boot smoke test timed out normally (exit 124); its
 log says the bundled GStreamer plugin was not found in expected paths, so
 playback is **not verified**. No push, release, or main promotion.
 
+Ctrl+Space closing search (2026-12-04): the search modal no longer swallows
+modified Space before the document-level shortcut sees it, so Ctrl+Space
+closes an open search and opens one when closed. A regression test covers the
+focused-input case. All 64 UX tests and TypeScript pass. The 15-second
+isolated boot smoke test passed; playback was not verified. The preview was
+installed from an offline repack of the release AppDir.
+
 Manual lesson navigation remains paused (2026-12-03): the Next/Previous
 buttons and `N`/`P` shortcuts now select a lesson without requesting autoplay.
 The separate end-of-video countdown still auto-advances with playback,
