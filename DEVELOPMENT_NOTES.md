@@ -1016,6 +1016,13 @@ focused-input case. All 64 UX tests and TypeScript pass. The 15-second
 isolated boot smoke test passed; playback was not verified. The preview was
 installed from an offline repack of the release AppDir.
 
+Stable GStreamer registry repack (2026-12-04): the latest preview install had
+lost the stable-registry block from its AppImage hook, so launches restarted
+with a cold GStreamer registry and the first-video delay returned. The hook
+was restored, repacked (SHA256 `d52d9f6ee2909d49cd1aa5bbcd01e4a9959a0409652cd39d4161adfc1d2a75f0`),
+and reinstalled. Boot smoke test passed (exit 124); playback was not
+verified. Main is unchanged.
+
 Manual lesson navigation remains paused (2026-12-03): the Next/Previous
 buttons and `N`/`P` shortcuts now select a lesson without requesting autoplay.
 The separate end-of-video countdown still auto-advances with playback,
