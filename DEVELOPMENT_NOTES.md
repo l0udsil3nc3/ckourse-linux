@@ -1086,3 +1086,18 @@ The prior preview is backed up as
 `~/.cache/ckourse/preview/backups/ckoursepreview-d939c145.appimage`.
 The isolated 15-second boot test passed with the existing GStreamer
 plugin-path warning; it did not verify playback. Main is unchanged.
+
+v2.4.0 release (2026-12-13): version bumped from 2.3.0 in `package.json`,
+`tauri.conf.json`, `Cargo.toml`, and `Cargo.lock` (`36eb596`, tag `v2.4.0`).
+All 64 UX tests and TypeScript passed. The full AppImage build succeeded
+(including the stable GStreamer registry hook); the isolated boot smoke test
+passed with the existing plugin-path warning and did not verify playback.
+Pushed `main` and the tag to `l0udsil3nc3/ckourse-linux` and published
+GitHub release **Ckourse Linux v2.4.0** with asset
+`ckourse-linux-2.4.0-amd64.AppImage` (SHA256
+`be2b56a7324c28acd55c0c7791c752819a7363b7337e90940aaa4a7ffe52700f`),
+verified via the release API digest. The same build was promoted to main at
+`~/AppImages/ckourse_linux.appimage`; the v2.3.0 main is backed up at
+`~/.cache/ckourse/main/backups/ckourse_linux-391044bb.appimage`. Preview
+(`d52d9f6e…`) and the unrelated `ckourse_native.appimage` (Dec 5) were left
+untouched. Gear Lever lists all three separately.
