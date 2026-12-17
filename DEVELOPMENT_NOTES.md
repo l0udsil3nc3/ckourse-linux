@@ -1113,10 +1113,11 @@ extracted release AppDir (~622 MB). Gear Lever now lists only Ckourse Linux
 and Ckourse Native; main is unchanged (SHA256
 `be2b56a7324c28acd55c0c7791c752819a7363b7337e90940aaa4a7ffe52700f`). The
 installed `ckourse_native.appimage` and its active `/tmp/.mount_ckours*` mounts
-were left untouched. Retained for now: main v2.3.0 backup
-(`~/.cache/ckourse/main/backups/ckourse_linux-391044bb.appimage`), old
+were left untouched. Approved follow-up cleanup (2026-12-18): removed the main
+v2.3.0 backup (`ckourse_linux-391044bb.appimage`), old
 `~/AppImages/ckourse_linux.appimage_0.appimage`, unreferenced
-`~/.cache/ckourse-appimage/runtime-x86_64`, the final v2.4.0 AppImage in
-`src-tauri/target/release/bundle/appimage/`, Rust build caches (~4.9 GB),
-`~/.cache/ckourse-native-stream` (184 MB), and tracked unreferenced template
-icons `public/tauri.svg` and `public/vite.svg`.
+`~/.cache/ckourse-appimage/runtime-x86_64`, the final v2.4.0 AppImage copy and
+Rust build caches under `src-tauri/target/`, the
+`~/.cache/ckourse-native-stream` build cache, and the tracked unreferenced
+template icons `public/tauri.svg` and `public/vite.svg`. Installed main
+(`be2b56a7…52700f`) and `ckourse_native.appimage` remain untouched.
