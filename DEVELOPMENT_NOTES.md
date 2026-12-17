@@ -1101,3 +1101,22 @@ verified via the release API digest. The same build was promoted to main at
 `~/.cache/ckourse/main/backups/ckourse_linux-391044bb.appimage`. Preview
 (`d52d9f6e…`) and the unrelated `ckourse_native.appimage` (Dec 5) were left
 untouched. Gear Lever lists all three separately.
+
+Preview retired and workspace cleanup (2026-12-18): the preview install was
+removed from Gear Lever with its official `--remove` CLI (desktop entry, icon,
+and AppImage), and the trashed AppImage was deleted. Preview-only cache and
+backups under `~/.cache/ckourse/preview/` (~1.5 GB) were removed. Also deleted
+isolated smoke-test cache directories (~19 MB), generated `dist/`,
+`build-logs/`, the empty `squashfs-root/` directory, a stale `/tmp` AppImage
+extraction (~133 MB), stale v2.1.0 `.deb`/`.rpm` bundles (~354 MB), and the
+extracted release AppDir (~622 MB). Gear Lever now lists only Ckourse Linux
+and Ckourse Native; main is unchanged (SHA256
+`be2b56a7324c28acd55c0c7791c752819a7363b7337e90940aaa4a7ffe52700f`). The
+installed `ckourse_native.appimage` and its active `/tmp/.mount_ckours*` mounts
+were left untouched. Retained for now: main v2.3.0 backup
+(`~/.cache/ckourse/main/backups/ckourse_linux-391044bb.appimage`), old
+`~/AppImages/ckourse_linux.appimage_0.appimage`, unreferenced
+`~/.cache/ckourse-appimage/runtime-x86_64`, the final v2.4.0 AppImage in
+`src-tauri/target/release/bundle/appimage/`, Rust build caches (~4.9 GB),
+`~/.cache/ckourse-native-stream` (184 MB), and tracked unreferenced template
+icons `public/tauri.svg` and `public/vite.svg`.
